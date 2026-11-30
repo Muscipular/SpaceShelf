@@ -52,7 +52,7 @@
         <section><h3>{{ __('auction.history') }}</h3><ul id="au-history"></ul><button id="au-more">{{ __('auction.more') }}</button></section>
     </div>
     <section id="au-inventory" hidden><h3>{{ __('auction.inventory') }}</h3><ul id="au-items"></ul>
-        <a href="#market">{{ __('t_merchant.back') }}</a></section>
+        <a href="{{ request('from') === 'import-export' ? route('import-export.index') : '#market' }}">{{ __('t_merchant.back') }}</a></section>
     <dialog id="au-confirm"><form method="dialog">
         <h3 id="au-dialog-title"></h3><div id="au-review"></div>
         <div class="auction-actions"><button value="cancel" autofocus>{{ __('auction.back') }}</button>

@@ -24,6 +24,7 @@ use OGame\Http\Controllers\JumpGateController;
 use OGame\Http\Controllers\LanguageController;
 use OGame\Http\Controllers\MerchantController;
 use OGame\Http\Controllers\AuctionController;
+use OGame\Http\Controllers\ImportExportController;
 use OGame\Http\Controllers\MessagesController;
 use OGame\Http\Controllers\NotesController;
 use OGame\Http\Controllers\OptionsController;
@@ -176,6 +177,13 @@ Route::middleware(['auth', 'banned', 'globalgame', 'locale', 'firstlogin'])->gro
 
     // Misc
     Route::get('/merchant', [MerchantController::class, 'index'])->name('merchant.index');
+    Route::prefix('/merchant/import-export')->name('import-export.')->controller(ImportExportController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/state', 'state')->name('state');
+        Route::post('/today', 'today')->name('today');
+        Route::post('/offers/{offer}/{action}', 'transact')->whereNumber('offer')->whereIn('action', ['buy', 'reroll', 'claim'])->name('transact');
+        Route::get('/receipts/{requestId}', 'receipt')->whereUuid('requestId')->name('receipt');
+    });
     Route::prefix('/merchant/auctioneer')->name('auction.')->controller(AuctionController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/state', 'state')->name('state');

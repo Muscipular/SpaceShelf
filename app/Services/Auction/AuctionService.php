@@ -3,11 +3,9 @@
 namespace OGame\Services\Auction;
 
 use Illuminate\Support\Facades\DB;
-use OGame\Factories\PlanetServiceFactory;
 use OGame\Models\Message;
-use OGame\Models\Planet;
-use OGame\Models\Resources;
 use OGame\Models\User;
+use OGame\Services\MerchantPaymentSources;
 use OGame\Services\PlayerService;
 
 class AuctionService
@@ -106,7 +104,7 @@ class AuctionService
                 'at' => $r->ends_at, 'name' => AuctionCatalog::display($r->item_key, $r->item_version)['name'],
                 'status' => $r->status, 'price' => (string) $r->highest_points, 'winner' => $this->leader($r)?->username,
             ]);
-        $state['sources'] = $this->sources($player, $sourceIds ?: [$player->getCurrentPlanetId()]);
+        $state['sources'] = app(MerchantPaymentSources::class)->balances($player, $sourceIds ?: [$player->getCurrentPlanetId()]);
         return $state;
     }
 
@@ -114,24 +112,6 @@ class AuctionService
     {
         return $round->bid_count ? DB::table('auction_bids as b')->join('users as u', 'u.id', '=', 'b.user_id')
             ->where(['b.round_id' => $round->id, 'b.seq' => $round->bid_count])->first(['u.id', 'u.username']) : null;
-    }
-
-    private function sources(PlayerService $player, array $previewIds): array
-    {
-        return Planet::where('user_id', $player->getId())->where('destroyed', 0)->whereIn('planet_type', [1, 3])
-            ->orderBy('id')->get()->map(function ($p) use ($player, $previewIds) {
-                $source = ['id' => (int) $p->id, 'type' => (int) $p->planet_type,
-                    'label' => $p->name." [{$p->galaxy}:{$p->system}:{$p->planet}] ". __($p->planet_type == 3 ? 't_ingame.fleet.moon' : 't_ingame.fleet.planet')];
-                if (in_array((int) $p->id, $previewIds, true)) {
-                    // Quote accrued production without saving it or switching the player's current planet.
-                    $body = app()->makeWith(\OGame\Services\PlanetService::class, ['planet' => $p, 'player' => $player]);
-                    $body->updateResources(false);
-                }
-                foreach (AuctionCatalog::RESOURCES as $key) {
-                    $source[$key] = sprintf('%.0f', max(0, floor($p->$key)));
-                }
-                return $source;
-            })->all();
     }
 
     public function receipt(int $user, string $request): ?array
@@ -184,18 +164,7 @@ class AuctionService
             $total = $points + $mine;
             abort_if($total < ($seq ? $round->highest_points + $round->min_increment : $round->opening_points), 422, __('auction.too_low'));
             $former = $this->leader($round);
-            foreach ($sources as $pid => $row) {
-                $model = Planet::whereKey($pid)->where('user_id', $uid)->where('destroyed', 0)->whereIn('planet_type', [1,3])->lockForUpdate()->first();
-                abort_unless($model, 403, __('auction.source_invalid'));
-                $body = app(PlanetServiceFactory::class)->makeFromModel($model, $player);
-                $body->update();
-                foreach ($row as $key => $amount) {
-                    $balance = $body->{$key}()->get();
-                    abort_if($amount && ($balance < $amount || ($balance >= 9007199254740992 && $balance - ($balance - $amount) != $amount)),
-                        422, __('auction.shortage', ['source' => $model->name, 'resource' => __('t_merchant.'.$key)]));
-                }
-                abort_unless($body->deductResourcesAtomic(new Resources(...array_values($row))), 422, __('auction.source_invalid'));
-            }
+            app(MerchantPaymentSources::class)->deduct($player, $sources);
             abort_if(now()->timestamp >= $round->ends_at, 409, __('auction.changed'));
             $bid = DB::table('auction_bids')->insertGetId(['round_id' => $id, 'seq' => $seq + 1, 'user_id' => $uid,
                 'request_id' => $request, 'payload_hash' => $hash, 'delta_points' => $points, 'personal_total_after' => $total, 'accepted_at' => now()->timestamp]);
