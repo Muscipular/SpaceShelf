@@ -135,6 +135,7 @@ class GameMessageFactory
 
         // Diplomacy messages (fork-original, best-effort)
         'war_declared' => WarDeclared::class,
+        'auction_notice' => \OGame\GameMessages\AuctionNotice::class,
     ];
 
     /**
