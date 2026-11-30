@@ -23,6 +23,7 @@ use OGame\Http\Controllers\HighscoreController;
 use OGame\Http\Controllers\JumpGateController;
 use OGame\Http\Controllers\LanguageController;
 use OGame\Http\Controllers\MerchantController;
+use OGame\Http\Controllers\AuctionController;
 use OGame\Http\Controllers\MessagesController;
 use OGame\Http\Controllers\NotesController;
 use OGame\Http\Controllers\OptionsController;
@@ -175,6 +176,14 @@ Route::middleware(['auth', 'banned', 'globalgame', 'locale', 'firstlogin'])->gro
 
     // Misc
     Route::get('/merchant', [MerchantController::class, 'index'])->name('merchant.index');
+    Route::prefix('/merchant/auctioneer')->name('auction.')->controller(AuctionController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/state', 'state')->name('state');
+        Route::post('/rounds/{round}/bids', 'bid')->whereNumber('round')->name('bid');
+        Route::get('/bids/{requestId}', 'receipt')->whereUuid('requestId')->name('receipt');
+        Route::get('/inventory', 'inventory')->name('inventory');
+        Route::post('/inventory/use', 'useItem')->name('use');
+    });
     Route::get('/merchant/resource-market', [MerchantController::class, 'resourceMarket'])->name('merchant.resource-market');
     Route::get('/merchant/market/{type}', [MerchantController::class, 'showMarket'])->name('merchant.market');
     Route::post('/merchant/call', [MerchantController::class, 'callMerchant'])->name('merchant.call');

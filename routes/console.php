@@ -25,6 +25,8 @@ use OGame\Console\Commands\Scheduler\ResetDebrisFields;
 */
 
 Schedule::command(GenerateHighscores::class)->everyFiveMinutes();
+Schedule::call(fn () => app(\OGame\Services\Auction\AuctionService::class)->tick())
+    ->name('auctioneer:tick')->everyMinute()->withoutOverlapping(5);
 // Alliance highscores should run after player highscores since they depend on them
 Schedule::command(GenerateAllianceHighscores::class)->everyFiveMinutes();
 // Generates ranks for both player and alliance highscores
