@@ -135,7 +135,7 @@
         write('effect', round?.item.effect ?? '');
         write('time', state.phase === 'open' ? (round.minutes <= 5 ? text.soon : text.minutes.replace(':minutes', round.minutes))
             : state.phase === 'settling' ? text.settling : text.waiting + ' · ' + clock(state.next));
-        write('clock', clock(state.now) + ' ' + state.timezone);
+        write('clock', clock(state.now) + ' ' + (state.timezone_label ?? state.timezone));
         el('payment').hidden = !active();
         if (state.vacation) write('phase', text[phase] + ' · ' + text.vacation);
         const list = state.sources;
@@ -322,7 +322,7 @@
         if (!document.hidden) refresh();
     });
     setInterval(() => { if (!document.hidden && market() && !busy) refresh(); }, 5000);
-    setInterval(() => { if (!document.hidden) write('clock', clock(state.now + Math.floor((Date.now() - acceptedAt) / 1000)) + ' ' + state.timezone); }, 1000);
+    setInterval(() => { if (!document.hidden) write('clock', clock(state.now + Math.floor((Date.now() - acceptedAt) / 1000)) + ' ' + (state.timezone_label ?? state.timezone)); }, 1000);
     render();
     view();
     if (pending) notify(text.sync);

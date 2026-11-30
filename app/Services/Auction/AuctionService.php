@@ -12,6 +12,8 @@ use OGame\Services\PlayerService;
 
 class AuctionService
 {
+    private const TIMEZONE = 'Etc/GMT-8'; // IANA uses the opposite sign for fixed UTC offsets.
+
     public function tick(): void
     {
         $expired = DB::table('auction_rounds')->where('status', 'open')->where('ends_at', '<=', now()->timestamp)
@@ -19,8 +21,9 @@ class AuctionService
         foreach ($expired as $id) {
             $this->settle($id);
         }
-        $start = now()->startOfHour();
-        if ($start->hour < 6 || now()->timestamp >= $start->timestamp + 2100) {
+        $clock = now(self::TIMEZONE);
+        $start = $clock->copy()->startOfHour();
+        if ($start->hour < 6 || $clock->timestamp >= $start->timestamp + 2100) {
             return;
         }
         $slot = ['slot_date' => $start->toDateString(), 'slot_hour' => $start->hour];
@@ -71,7 +74,7 @@ class AuctionService
 
     public function state(PlayerService $player, int $historyLimit = 3, array $sourceIds = []): array
     {
-        $clock = now();
+        $clock = now(self::TIMEZONE);
         $next = $clock->copy()->startOfHour()->addHour();
         if ($next->hour < 6) {
             $next->setTime(6, 0);
@@ -82,7 +85,7 @@ class AuctionService
             $next = $clock->copy()->startOfHour();
         }
         $state = ['round' => null, 'phase' => 'waiting', 'now' => $clock->timestamp, 'next' => $next->timestamp,
-            'timezone' => config('app.timezone'), 'vacation' => $player->isInVacationMode()];
+            'timezone' => self::TIMEZONE, 'timezone_label' => 'GMT'.$clock->format('P'), 'vacation' => $player->isInVacationMode()];
         if ($round) {
             $mine = DB::table('auction_bids')->where(['round_id' => $round->id, 'user_id' => $player->getId()])
                 ->where('seq', '<=', $round->bid_count)->orderByDesc('seq')->value('personal_total_after') ?? 0;
