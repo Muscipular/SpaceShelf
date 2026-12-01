@@ -14,6 +14,9 @@
             {{ session('error') }}
         </div>
     @endif
+    <form method="post" id="change-password" action="{{ route('options.password') }}">
+        @csrf
+    </form>
 
     <div id="eventboxContent" style="display: none">
         <img height="16" width="16" src="/img/icons/3f9884806436537bdec305aa26fc60.gif">
@@ -94,21 +97,21 @@
                                         </div>
                                         <div class="group bborder" style="display: none;">
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.old_password') }}</label>
+                                                <label class="styled textBeefy" for="db_password">{{ __('t_ingame.options.old_password') }}</label>
                                                 <div class="thefield">
-                                                    <input class="textInput w200" type="password" value="" size="20" name="db_password" maxlength="128">
+                                                    <input class="textInput w200" type="password" size="20" name="db_password" id="db_password" maxlength="128" autocomplete="current-password" form="change-password" required>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.new_password') }}</label>
+                                                <label class="styled textBeefy" for="newpass1">{{ __('t_ingame.options.new_password') }}</label>
                                                 <div class="thefield">
-                                                    <input class="textInput w200 validate[optional,custom[pwMinSize],custom[pwMaxSize]]" type="password" maxlength="128" size="20" name="newpass1" id="newpass1">
+                                                    <input class="textInput w200" type="password" minlength="4" maxlength="128" size="20" name="newpass1" id="newpass1" autocomplete="new-password" form="change-password" required>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.repeat_password') }}</label>
+                                                <label class="styled textBeefy" for="newpass2">{{ __('t_ingame.options.repeat_password') }}</label>
                                                 <div class="thefield">
-                                                    <input class="textInput w200" type="password" maxlength="128" size="20" name="newpass2">
+                                                    <input class="textInput w200" type="password" maxlength="128" size="20" name="newpass2" id="newpass2" autocomplete="new-password" form="change-password" required>
                                                 </div>
                                             </div>
                                             <div class="pw_check">
@@ -143,6 +146,9 @@
 
                                             <div class="fieldwrapper">
                                                 <p>{!! __('t_ingame.options.password_length_hint') !!}</p>
+                                            </div>
+                                            <div class="fieldwrapper textCenter">
+                                                <button type="submit" class="btn_blue" form="change-password">{{ __('t_ingame.options.section_password') }}</button>
                                             </div>
                                         </div>
 
@@ -277,43 +283,38 @@
                                         </div>
                                         <div class="group bborder" style="display: none;">
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.sort_planets_by') }}</label>
+                                                <label class="styled textBeefy" for="planet-sort">{{ __('t_ingame.options.sort_planets_by') }}</label>
                                                 <div class="thefield">
-                                                    <select id="sortSetting" name="settings_sort" class="w200 dropdownInitialized" style="display: none;">
-                                                        <option value="0" selected="">
+                                                    <select id="planet-sort" name="settings_sort" class="w200">
+                                                        <option value="0" @selected(($player->getUser()->planet_sort ?? 0) === 0)>
                                                             {{ __('t_ingame.options.sort_emergence') }}
                                                         </option>
-                                                        <option value="1">
+                                                        <option value="1" @selected($player->getUser()->planet_sort === 1)>
                                                             {{ __('t_ingame.options.sort_coordinates') }}
                                                         </option>
-                                                        <option value="2">
+                                                        <option value="2" @selected($player->getUser()->planet_sort === 2)>
                                                             {{ __('t_ingame.options.sort_alphabet') }}
                                                         </option>
-                                                        <option value="3">
+                                                        <option value="3" @selected($player->getUser()->planet_sort === 3)>
                                                             {{ __('t_ingame.options.sort_size') }}
                                                         </option>
-                                                        <option value="4">
+                                                        <option value="4" @selected($player->getUser()->planet_sort === 4)>
                                                             {{ __('t_ingame.options.sort_used_fields') }}
                                                         </option>
-                                                    </select><span class="dropdown currentlySelected w200" rel="dropdown382" style="width: 200px;"><a class="undefined" data-value="0" rel="dropdown382" href="javascript:void(0);">
-                                                {{ __('t_ingame.options.sort_emergence') }}
-                                            </a></span>
+                                                    </select>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.sort_sequence') }}</label>
+                                                <label class="styled textBeefy" for="planet-sort-order">{{ __('t_ingame.options.sort_sequence') }}</label>
                                                 <div class="thefield">
-                                                    <input type="hidden" id="sortOrderHidden" name="" value="0">
-                                                    <select id="sortOrder" name="settings_order" class="w200 dropdownInitialized" style="display: none;">
-                                                        <option value="0" selected="">
+                                                    <select id="planet-sort-order" name="settings_order" class="w200">
+                                                        <option value="0" @selected(($player->getUser()->planet_sort_order ?? 0) === 0)>
                                                             {{ __('t_ingame.options.sort_order_up') }}
                                                         </option>
-                                                        <option value="1">
+                                                        <option value="1" @selected($player->getUser()->planet_sort_order === 1)>
                                                             {{ __('t_ingame.options.sort_order_down') }}
                                                         </option>
-                                                    </select><span class="dropdown currentlySelected w200" rel="dropdown438" style="width: 200px;"><a class="undefined" data-value="0" rel="dropdown438" href="javascript:void(0);">
-                                                {{ __('t_ingame.options.sort_order_up') }}
-                                            </a></span>
+                                                    </select>
                                                 </div>
                                             </div>
                                         </div>
@@ -500,12 +501,6 @@
                         "minSize": {
                             "regex": "none",
                             "alertText": @json(__('t_ingame.options.validation_not_enough_chars'))},
-                        "pwMinSize": {
-                            "regex": /^.{ 4,}$/,
-                            "alertText": @json(__('t_ingame.options.validation_pw_too_short'))},
-                        "pwMaxSize": {
-                            "regex": /^.{0, 20}$/,
-                            "alertText": @json(__('t_ingame.options.validation_pw_too_long'))},
                         "email":{
                             "regex":/^[a-zA-Z0-9_\.\-]+\@([a-zA-Z0-9\-]+\.)+[a-zA-Z0-9]{2,4}$/,
                             "alertText": @json(__('t_ingame.options.validation_invalid_email'))},
@@ -551,7 +546,6 @@
         $(document).ready(function () {
             passwordMinLength = 4;
             passwordMaxLength = 128;
-            customSorting = 5;
             openGroup = 0;
             selectedTab = 0;
             tabsDisabled = false;
@@ -565,12 +559,8 @@
             ]) !!};
             initPreferences();
 
-            // Show fadeBox for vacation mode success messages
-            @if (session('success') == __('t_ingame.options.msg_vacation_activated'))
-                fadeBox('{{ session('success') }}', false);
-            @endif
-            @if (session('success') == __('t_ingame.options.msg_vacation_deactivated'))
-                fadeBox('{{ session('success') }}', false);
+            @if (session('success'))
+                fadeBox(@json(session('success')), false);
             @endif
 
             $(".validateButtonGift").click(function() {

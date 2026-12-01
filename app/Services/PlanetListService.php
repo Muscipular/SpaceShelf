@@ -201,6 +201,32 @@ class PlanetListService
     }
 
     /**
+     * Return planets in the player's preferred sidebar order.
+     *
+     * @return array<PlanetService>
+     */
+    public function sidebarPlanets(): array
+    {
+        $user = $this->player->getUser();
+        $sort = $user->planet_sort ?? 0;
+        $descending = $user->planet_sort_order === 1;
+
+        return collect($this->planets)->sortBy(function (PlanetService $planet) use ($sort) {
+            if ($sort === 1) {
+                $coordinates = $planet->getPlanetCoordinates();
+                return [$coordinates->galaxy, $coordinates->system, $coordinates->position];
+            }
+
+            return match ($sort) {
+                2 => $planet->getPlanetName(),
+                3 => $planet->getPlanetDiameter(),
+                4 => $planet->getBuildingCount(),
+                default => $planet->getPlanetId(),
+            };
+        }, $sort === 2 ? SORT_NATURAL | SORT_FLAG_CASE : SORT_REGULAR, $descending)->values()->all();
+    }
+
+    /**
      * Return array of all moon objects.
      *
      * @return array<PlanetService>

@@ -29,6 +29,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $username
  * @property string $email
  * @property string $password
+ * @property int $planet_sort
+ * @property int $planet_sort_order
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property string|null $two_factor_confirmed_at
@@ -326,6 +328,8 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'planet_sort' => 'integer',
+            'planet_sort_order' => 'integer',
             'vacation_mode' => 'boolean',
             'vacation_mode_activated_at' => 'datetime',
             'vacation_mode_until' => 'datetime',

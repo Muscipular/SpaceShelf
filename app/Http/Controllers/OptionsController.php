@@ -6,6 +6,7 @@ use Exception;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use OGame\Services\PlayerService;
 
@@ -109,71 +110,76 @@ class OptionsController extends OGameController
      *
      * @param Request $request
      * @param PlayerService $player
-     * @return array<string,string>|null
+     * @return RedirectResponse
      */
-    public function processChangePassword(Request $request, PlayerService $player): array|null
+    public function changePassword(Request $request, PlayerService $player): RedirectResponse
     {
         $currentPassword = $request->input('db_password');
-
-        // Only process if the password section was submitted
-        if (empty($currentPassword)) {
-            return null;
-        }
-
         $newPassword = $request->input('newpass1');
         $confirmPassword = $request->input('newpass2');
+        $redirect = redirect()->route('options.index');
 
-        if (!Hash::check($currentPassword, $player->getUser()->password)) {
-            return ['error' => __('t_ingame.options.msg_password_incorrect')];
+        if (!is_string($currentPassword) || !Hash::check($currentPassword, $player->getUser()->password)) {
+            return $redirect->with('error', __('t_ingame.options.msg_password_incorrect'));
         }
 
         if ($newPassword !== $confirmPassword) {
-            return ['error' => __('t_ingame.options.msg_password_mismatch')];
+            return $redirect->with('error', __('t_ingame.options.msg_password_mismatch'));
         }
 
-        $length = strlen($newPassword);
+        $length = is_string($newPassword) ? strlen($newPassword) : 0;
         if ($length < 4 || $length > 128) {
-            return ['error' => __('t_ingame.options.msg_password_length_invalid')];
+            return $redirect->with('error', __('t_ingame.options.msg_password_length_invalid'));
         }
 
         $player->getUser()->forceFill(['password' => Hash::make($newPassword)])->save();
 
-        return ['success' => __('t_ingame.options.msg_settings_saved')];
+        return $redirect->with('success', __('t_ingame.options.msg_settings_saved'));
     }
 
     /**
-     * Process espionage probes amount save request.
+     * Save general and planet display preferences together when submitted.
      *
      * @param Request $request
      * @param PlayerService $player
      * @return array<string,string>|null
      */
-    public function processEspionageProbesAmount(Request $request, PlayerService $player): array|null
+    private function processPreferences(Request $request, PlayerService $player): array|null
     {
-        // Only process if the field is present in the request
-        if (!array_key_exists('espionage_probes_amount', $request->all())) {
+        $sorting = Validator::make($request->only(['settings_sort', 'settings_order']), [
+            'settings_sort' => 'sometimes|required|integer|between:0,4',
+            'settings_order' => 'sometimes|required|integer|in:0,1',
+        ]);
+        if ($sorting->fails()) {
+            return ['error' => $sorting->errors()->first()];
+        }
+
+        $sort = $sorting->validated();
+        $hasProbesAmount = $request->has('espionage_probes_amount');
+
+        if (!$hasProbesAmount && $sort === []) {
             return null;
         }
 
-        $amount = $request->input('espionage_probes_amount');
-
-        // Allow empty string to clear the setting
-        if ($amount === '' || $amount === null) {
-            $player->setEspionageProbesAmount(null);
-            $player->save();
-            return array('success' => __('t_ingame.options.msg_settings_saved'));
+        if ($hasProbesAmount) {
+            $amount = $request->input('espionage_probes_amount');
+            $amount = ($amount === '' || $amount === null) ? null : (int) $amount;
+            if ($amount !== null && $amount < 1) {
+                return ['error' => __('t_ingame.options.msg_probes_min_one')];
+            }
+            $player->setEspionageProbesAmount($amount);
         }
 
-        // Validate that it's a positive integer
-        $amount = (int) $amount;
-        if ($amount < 1) {
-            return array('error' => __('t_ingame.options.msg_probes_min_one'));
+        $user = $player->getUser();
+        if (isset($sort['settings_sort'])) {
+            $user->planet_sort = (int) $sort['settings_sort'];
         }
-
-        $player->setEspionageProbesAmount($amount);
+        if (isset($sort['settings_order'])) {
+            $user->planet_sort_order = (int) $sort['settings_order'];
+        }
         $player->save();
 
-        return array('success' => __('t_ingame.options.msg_settings_saved'));
+        return ['success' => __('t_ingame.options.msg_settings_saved')];
     }
 
     /**
@@ -191,9 +197,8 @@ class OptionsController extends OGameController
         // Define change handlers.
         $change_handlers = [
             'processChangeUsername',
-            'processChangePassword',
             'processVacationMode',
-            'processEspionageProbesAmount'
+            'processPreferences',
         ];
 
         // Loop through change handlers, execute them and if it triggers

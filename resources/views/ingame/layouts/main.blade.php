@@ -1739,7 +1739,7 @@ However, the Space Dock's engineers think that some of the remains can be salvag
                             </p>
                         </div>
                         <div id="planetList">
-                            @foreach ($planets->allPlanets() as $key => $planet)
+                            @foreach ($planets->sidebarPlanets() as $key => $planet)
                                 @php
                                     // Set or replace the 'cp' parameter
                                     $currentQueryParams['cp'] = $planet->getPlanetId();

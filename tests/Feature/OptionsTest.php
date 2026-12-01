@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\Hash;
+use OGame\Models\User;
 use OGame\Services\PlayerService;
 use Tests\IsolatedAccountTestCase;
 
@@ -33,6 +35,7 @@ class OptionsTest extends IsolatedAccountTestCase
         // Save a value
         $response = $this->post('/options', [
             'espionage_probes_amount' => '10',
+            'db_password' => 'password',
             '_token' => csrf_token(),
         ]);
 
@@ -44,6 +47,46 @@ class OptionsTest extends IsolatedAccountTestCase
 
         // Verify the value was saved
         $this->assertEquals(10, $playerService->getEspionageProbesAmount());
+        $this->assertTrue(Hash::check('password', User::findOrFail($this->currentUserId)->password));
+    }
+
+    public function testPlanetSortingIsSavedAndAppliedToSidebar(): void
+    {
+        $firstPlanetId = $this->planetService->getPlanetId();
+        $this->assertNotNull($this->secondPlanetService);
+        $secondPlanetId = $this->secondPlanetService->getPlanetId();
+
+        $this->post('/options', [
+            'settings_sort' => '0',
+            'settings_order' => '1',
+            'espionage_probes_amount' => '8',
+            '_token' => csrf_token(),
+        ])->assertRedirect('/options')->assertSessionHas('success');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $this->currentUserId,
+            'planet_sort' => 0,
+            'planet_sort_order' => 1,
+            'espionage_probes_amount' => 8,
+        ]);
+
+        $this->get('/options')
+            ->assertOk()
+            ->assertSee('<select id="planet-sort" name="settings_sort" class="w200">', false)
+            ->assertSee('data-planet-id="' . $secondPlanetId . '" id="planet-1"', false)
+            ->assertSee('data-planet-id="' . $firstPlanetId . '" id="planet-2"', false);
+    }
+
+    public function testPasswordCanBeChangedSeparately(): void
+    {
+        $this->post('/options/password', [
+            'db_password' => 'password',
+            'newpass1' => 'new-password',
+            'newpass2' => 'new-password',
+            '_token' => csrf_token(),
+        ])->assertRedirect('/options')->assertSessionHas('success');
+
+        $this->assertTrue(Hash::check('new-password', User::findOrFail($this->currentUserId)->password));
     }
 
     /**
