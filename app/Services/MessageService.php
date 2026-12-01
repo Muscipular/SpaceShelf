@@ -197,7 +197,7 @@ class MessageService
         $paginator = Message::where('user_id', $this->player->getId())
             ->whereIn('key', $messageKeys)
             ->orderBy('created_at', 'desc')
-            ->paginate(10, ['*'], 'page', $page);
+            ->paginate($this->player->getUser()->messages_per_page ?? 10, ['*'], 'page', $page);
 
         // Convert messages to GameMessage objects.
         $gameMessages = [];

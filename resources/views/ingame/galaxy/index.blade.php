@@ -37,7 +37,7 @@
             var spionageAmount = 3;
             var contentLink = "{{ route('galaxy.ajax') }}";
             var galaxyContentLink = "{{ route('galaxy.ajax') }}";
-            var preserveSystemOnPlanetChange = false;
+            var preserveSystemOnPlanetChange = @json($preserve_galaxy_system);
             @php
                 $galaxyLocaData = [
                     'reservationSuccess'   => __('t_ingame.galaxy.relocate_success'),

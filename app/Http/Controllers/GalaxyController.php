@@ -76,6 +76,7 @@ class GalaxyController extends OGameController
         return view('ingame.galaxy.index')->with([
             'current_galaxy' => $galaxy,
             'current_system' => $system,
+            'preserve_galaxy_system' => $player->getUser()->preserve_galaxy_system ?? false,
             'espionage_probe_count' => $planet->getObjectAmount('espionage_probe'),
             'recycler_count' => $planet->getObjectAmount('recycler'),
             'interplanetary_missiles_count' => $planet->getObjectAmount('interplanetary_missile'),
@@ -829,7 +830,7 @@ class GalaxyController extends OGameController
                 'maximumFleetSlots' => $maximumFleetSlots,
                 'playerId' => $player->getId(),
                 'settingsProbeCount' => 3,
-                'showOutlawWarning' => true,
+                'showOutlawWarning' => !$player->getUser()->hide_outlaw_warning,
                 'slotsColonized' => $slotsColonized,
                 'switchGalaxyDeuteriumCosts' => 10,
                 'toGalaxyLink' => route('galaxy.index', ['galaxy' => $galaxy, 'system' => $system]),
@@ -853,7 +854,7 @@ class GalaxyController extends OGameController
         $lastActivity = $planet->getMinutesSinceLastUpdate();
 
         $result = [
-            'showMinutes' => true, // TODO need to use the player option (Detailed activity display)
+            'showMinutes' => $this->playerService->getUser()->show_galaxy_activity_minutes ?? true,
         ];
 
         if ($lastActivity > 60) {

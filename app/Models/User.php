@@ -31,6 +31,12 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $password
  * @property int $planet_sort
  * @property int $planet_sort_order
+ * @property int $fleet_event_display
+ * @property int $messages_per_page
+ * @property bool $hide_chat_bar
+ * @property bool $hide_outlaw_warning
+ * @property bool $show_galaxy_activity_minutes
+ * @property bool $preserve_galaxy_system
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property string|null $two_factor_confirmed_at
@@ -330,6 +336,13 @@ class User extends Authenticatable
         return [
             'planet_sort' => 'integer',
             'planet_sort_order' => 'integer',
+            'fleet_event_display' => 'integer',
+            'messages_per_page' => 'integer',
+            'auctioneer_notifications' => 'boolean',
+            'hide_chat_bar' => 'boolean',
+            'hide_outlaw_warning' => 'boolean',
+            'show_galaxy_activity_minutes' => 'boolean',
+            'preserve_galaxy_system' => 'boolean',
             'vacation_mode' => 'boolean',
             'vacation_mode_activated_at' => 'datetime',
             'vacation_mode_until' => 'datetime',

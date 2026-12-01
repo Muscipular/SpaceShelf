@@ -9,18 +9,19 @@
     @endif
 
 
-    @if (session('error') && session('error') != __('t_ingame.options.msg_vacation_min_duration'))
+    @if (session('error') || $errors->any())
         <div class="alert alert-danger">
-            {{ session('error') }}
+            {{ session('error') ?? $errors->first() }}
         </div>
     @endif
+    @php($user = $player->getUser())
     <form method="post" id="change-password" action="{{ route('options.password') }}">
         @csrf
     </form>
-
-    <div id="eventboxContent" style="display: none">
-        <img height="16" width="16" src="/img/icons/3f9884806436537bdec305aa26fc60.gif">
-    </div>
+    <form method="post" id="change-vacation-mode" action="{{ route('options.vacation') }}">
+        @csrf
+        <input type="hidden" name="vacation_mode" value="{{ $player->isInVacationMode() ? '0' : '1' }}">
+    </form>
     <div id="preferencescomponent" class="maincontent">
         <div id="preferences">
             <div id="inhalt">
@@ -58,12 +59,8 @@
                                 </ul>
                             </div>
 
-                            <form autocomplete="off" method="post" name="prefs" id="prefs" class="formValidation" action="{{ route('options.save') }}">
+                            <form autocomplete="off" method="post" id="prefs" action="{{ route('options.save') }}">
                                 {{ csrf_field() }}
-                                <!--<input type="hidden" name="mode" value="save">
-                            <input type="hidden" id="selectedTab" name="selectedTab" value="0">
-                            <input type="hidden" name="token" value="1deca78fc6abd579d0444cd354eb4d8b">-->
-
                                 <div class="content">
 
                                     <div id="one" class="wrap ui-tabs-panel ui-widget-content ui-corner-bottom" aria-labelledby="tabUserdata" role="tabpanel" aria-hidden="false" style="display: block;">
@@ -77,10 +74,10 @@
                                             </div>
                                             @if ($canUpdateUsername)
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.new_player_name') }}</label>
+                                                <label class="styled textBeefy" for="db_character">{{ __('t_ingame.options.new_player_name') }}</label>
                                                 <div class="thefield">
 
-                                                    <input class="textInput w200 validate[optional,custom[noSpecialCharacters],custom[noBeginOrEndUnderscore],custom[noBeginOrEndWhitespace],custom[noBeginOrEndHyphen],custom[notMoreThanThreeUnderscores],custom[notMoreThanThreeWhitespaces],custom[notMoreThanThreeHyphen],custom[noCollocateUnderscores],custom[noCollocateWhitespaces],custom[noCollocateHyphen],minSize[3]]" type="text" maxlength="20" value="" size="30" id="db_character" name="new_username_username">
+                                                    <input class="textInput w200" type="text" minlength="3" maxlength="20" value="{{ old('new_username_username') }}" size="30" id="db_character" name="new_username_username">
                                                 </div>
                                             </div>
                                             @endif
@@ -133,7 +130,7 @@
                                             <div class="password_prop">
                                                 <p>{{ __('t_ingame.options.password_properties_title') }}</p>
                                                 <ul>
-                                                    <li id="password-meter-status-lengtbh">{{ __('t_ingame.options.password_min_max') }}
+                                                    <li id="password-meter-status-length">{{ __('t_ingame.options.password_min_max') }}
                                                         <img src="/img/icons/b1c7ef5b1164eba44e55b7f6d25d35.gif" class="status-checked" style="visibility: hidden;"></li>
                                                     <li id="password-meter-status-mixed-case">{{ __('t_ingame.options.password_mixed_case') }}
                                                         <img src="/img/icons/b1c7ef5b1164eba44e55b7f6d25d35.gif" class="status-checked" style="visibility: hidden;"></li>
@@ -158,36 +155,30 @@
                                         <div class="group bborder" style="display: none;">
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy" style="padding-top: 1px;">{{ __('t_ingame.options.current_email') }}</label>
-                                                <div class="styled">{{ $current_email }}
-                                                    <div class="buttonContainer">
-                                                        <span class="validateButtonGift awesome-button shop">{{ __('t_ingame.options.send_validation_link') }}</span>
-                                                    </div>
-                                                    <span style="display: none;" class="validateDone errormsg good">{{ __('t_ingame.options.email_sent_success') }}</span>
-                                                    <span style="display: none;" class="validateError errormsg bad">{{ __('t_ingame.options.email_sent_error') }}</span>
-                                                    <span style="display: none;" class="validateErrorCounter errormsg bad">{{ __('t_ingame.options.email_too_many_requests') }}</span>
-                                                </div>
+                                                <div class="styled">{{ $current_email }}</div>
                                             </div>
 
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.new_email') }}</label>
                                                 <div class="thefield">
-                                                    <input class="textInput w200 validate[optional,custom[email]]" type="email" value="" size="30" id="db_email" name="db_email">
+                                                    <input class="textInput w200" type="email" disabled>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.new_email_confirm') }}</label>
                                                 <div class="thefield">
-                                                    <input class="textInput w200 validate[optional,custom[email]]" type="email" value="" size="30" id="db_email_confirm" name="db_email_confirm" onpaste="return false;">
+                                                    <input class="textInput w200" type="email" disabled>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.enter_password_confirm') }}</label>
                                                 <div class="thefield">
-                                                    <input class="textInput w200" type="password" value="" size="30" name="db_email_password">
+                                                    <input class="textInput w200" type="password" disabled>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
-                                                <p>{!! __('t_ingame.options.email_warning') !!}</p>
+                                                <button type="button" class="btn_blue" disabled>{{ __('t_ingame.options.send_validation_link') }}</button>
+                                                <span>{{ __('options.unavailable') }}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -200,9 +191,9 @@
                                         </div>
                                         <div class="group bborder" style="display: block;">
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.spy_probes_amount') }}</label>
+                                                <label class="styled textBeefy" for="espionage-probes-amount">{{ __('t_ingame.options.spy_probes_amount') }}</label>
                                                 <div class="thefield">
-                                                    <input type="text" pattern="[0-9]*" class="textInput w50 textCenter textBeefy" value="{{ old('espionage_probes_amount', $espionage_probes_amount ?? '') }}" size="4" maxlength="4" name="espionage_probes_amount">
+                                                    <input type="text" inputmode="numeric" pattern="[0-9]{1,4}" class="textInput w50 textCenter textBeefy" value="{{ old('espionage_probes_amount', $espionage_probes_amount ?? '') }}" size="4" maxlength="4" name="espionage_probes_amount" id="espionage-probes-amount">
                                                 </div>
                                             </div>
                                         </div>
@@ -213,10 +204,7 @@
                                         </div>
                                         <div class="group bborder" style="display: none;">
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.disable_chat_bar') }}</label>
-                                                <div class="thefield">
-                                                    <input type="checkbox" name="disable_chat_bar" {{ old('disable_chat_bar') }}>
-                                                </div>
+                                                @include('ingame.options.checkbox', ['field' => 'disable_chat_bar', 'label' => 'disable_chat_bar', 'checked' => $user->hide_chat_bar])
                                             </div>
                                         </div>
 
@@ -227,10 +215,7 @@
                                         </div>
                                         <div class="group bborder" style="display: none;">
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.disable_outlaw_warning') }}</label>
-                                                <div class="thefield">
-                                                    <input type="checkbox" name="disable_outlaw_warning" {{ old('disable_outlaw_warning') }}>
-                                                </div>
+                                                @include('ingame.options.checkbox', ['field' => 'disable_outlaw_warning', 'label' => 'disable_outlaw_warning', 'checked' => $user->hide_outlaw_warning])
                                             </div>
                                         </div>
                                     </div>
@@ -243,37 +228,39 @@
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.show_mobile_version') }}</label>
                                                 <div class="thefield">
-                                                    <input type="checkbox" name="show_mobile_version" {{ old('show_mobile_version') }}>
+                                                    <input type="checkbox" disabled aria-label="{{ __('t_ingame.options.show_mobile_version') }}">
+                                                    <span>{{ __('options.unavailable') }}</span>
                                                 </div>
                                             </div>
 
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.show_alt_dropdowns') }}</label>
                                                 <div class="thefield">
-                                                    <input type="checkbox" name="show_old_dropdowns" {{ old('show_old_dropdowns') }}>
+                                                    <input type="checkbox" disabled aria-label="{{ __('t_ingame.options.show_alt_dropdowns') }}">
+                                                    <span>{{ __('options.unavailable') }}</span>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.activate_autofocus') }}</label>
                                                 <div class="thefield">
-                                                    <input type="checkbox" checked="" name="activate_autofocus" {{ old('activate_autofocus') }}>
+                                                    <input type="checkbox" disabled aria-label="{{ __('t_ingame.options.activate_autofocus') }}">
+                                                    <span>{{ __('options.unavailable') }}</span>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.always_show_events') }}</label>
+                                                <label class="styled textBeefy" for="events-show">{{ __('t_ingame.options.always_show_events') }}</label>
                                                 <div class="thefield">
-                                                    <select name="eventsShow" class="w200 dropdownInitialized" style="display: none;">
-                                                        <option value="1" selected="">
+                                                    <select id="events-show" name="eventsShow" class="w200">
+                                                        <option value="1" @selected((int) old('eventsShow', $user->fleet_event_display ?? 2) === 1)>
                                                             {{ __('t_ingame.options.events_hide') }}
                                                         </option>
-                                                        <option value="2">
+                                                        <option value="2" @selected((int) old('eventsShow', $user->fleet_event_display ?? 2) === 2)>
                                                             {{ __('t_ingame.options.events_above') }}
                                                         </option>
-                                                        <option value="3">
+                                                        <option value="3" @selected((int) old('eventsShow', $user->fleet_event_display ?? 2) === 3)>
                                                             {{ __('t_ingame.options.events_below') }}
-                                                        </option></select><span class="dropdown currentlySelected w200" rel="dropdown57" style="width: 200px;"><a class="undefined" data-value="1" rel="dropdown57" href="javascript:void(0);">
-                                                {{ __('t_ingame.options.events_hide') }}
-                                            </a></span>
+                                                        </option>
+                                                    </select>
                                                 </div>
                                             </div>
                                         </div>
@@ -286,19 +273,19 @@
                                                 <label class="styled textBeefy" for="planet-sort">{{ __('t_ingame.options.sort_planets_by') }}</label>
                                                 <div class="thefield">
                                                     <select id="planet-sort" name="settings_sort" class="w200">
-                                                        <option value="0" @selected(($player->getUser()->planet_sort ?? 0) === 0)>
+                                                        <option value="0" @selected((int) old('settings_sort', $user->planet_sort) === 0)>
                                                             {{ __('t_ingame.options.sort_emergence') }}
                                                         </option>
-                                                        <option value="1" @selected($player->getUser()->planet_sort === 1)>
+                                                        <option value="1" @selected((int) old('settings_sort', $user->planet_sort) === 1)>
                                                             {{ __('t_ingame.options.sort_coordinates') }}
                                                         </option>
-                                                        <option value="2" @selected($player->getUser()->planet_sort === 2)>
+                                                        <option value="2" @selected((int) old('settings_sort', $user->planet_sort) === 2)>
                                                             {{ __('t_ingame.options.sort_alphabet') }}
                                                         </option>
-                                                        <option value="3" @selected($player->getUser()->planet_sort === 3)>
+                                                        <option value="3" @selected((int) old('settings_sort', $user->planet_sort) === 3)>
                                                             {{ __('t_ingame.options.sort_size') }}
                                                         </option>
-                                                        <option value="4" @selected($player->getUser()->planet_sort === 4)>
+                                                        <option value="4" @selected((int) old('settings_sort', $user->planet_sort) === 4)>
                                                             {{ __('t_ingame.options.sort_used_fields') }}
                                                         </option>
                                                     </select>
@@ -308,10 +295,10 @@
                                                 <label class="styled textBeefy" for="planet-sort-order">{{ __('t_ingame.options.sort_sequence') }}</label>
                                                 <div class="thefield">
                                                     <select id="planet-sort-order" name="settings_order" class="w200">
-                                                        <option value="0" @selected(($player->getUser()->planet_sort_order ?? 0) === 0)>
+                                                        <option value="0" @selected((int) old('settings_order', $user->planet_sort_order) === 0)>
                                                             {{ __('t_ingame.options.sort_order_up') }}
                                                         </option>
-                                                        <option value="1" @selected($player->getUser()->planet_sort_order === 1)>
+                                                        <option value="1" @selected((int) old('settings_order', $user->planet_sort_order) === 1)>
                                                             {{ __('t_ingame.options.sort_order_down') }}
                                                         </option>
                                                     </select>
@@ -325,19 +312,22 @@
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.highlight_planet_info') }}</label>
                                                 <div class="thefield">
-                                                    <input type="checkbox" checked="" name="showDetailOverlay">
+                                                    <input type="checkbox" disabled aria-label="{{ __('t_ingame.options.highlight_planet_info') }}">
+                                                    <span>{{ __('options.unavailable') }}</span>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.animated_detail_display') }}</label>
                                                 <div class="thefield">
-                                                    <input type="checkbox" checked="" name="animatedSliders">
+                                                    <input type="checkbox" disabled aria-label="{{ __('t_ingame.options.animated_detail_display') }}">
+                                                    <span>{{ __('options.unavailable') }}</span>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.animated_overview') }}</label>
                                                 <div class="thefield">
-                                                    <input type="checkbox" checked="" name="animatedOverview">
+                                                    <input type="checkbox" disabled aria-label="{{ __('t_ingame.options.animated_overview') }}">
+                                                    <span>{{ __('options.unavailable') }}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -351,13 +341,15 @@
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.popup_notes') }}</label>
                                                 <div class="thefield">
-                                                    <input type="checkbox" name="popups[notices]">
+                                                    <input type="checkbox" disabled aria-label="{{ __('t_ingame.options.popup_notes') }}">
+                                                    <span>{{ __('options.unavailable') }}</span>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.popup_combat_reports') }}</label>
                                                 <div class="thefield">
-                                                    <input type="checkbox" name="popups[combatreport]">
+                                                    <input type="checkbox" disabled aria-label="{{ __('t_ingame.options.popup_combat_reports') }}">
+                                                    <span>{{ __('options.unavailable') }}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -369,34 +361,28 @@
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.hide_report_pictures') }}</label>
                                                 <div class="thefield">
-                                                    <input type="checkbox" name="spioReportPictures">
+                                                    <input type="checkbox" disabled aria-label="{{ __('t_ingame.options.hide_report_pictures') }}">
+                                                    <span>{{ __('options.unavailable') }}</span>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.msgs_per_page') }}</label>
+                                                <label class="styled textBeefy" for="messages-per-page">{{ __('t_ingame.options.msgs_per_page') }}</label>
                                                 <div class="thefield">
-                                                    <select name="msgResultsPerPage" class="w200 dropdownInitialized" style="display: none;">
-                                                        <option value="10" selected="">10
-                                                        </option>
-                                                        <option value="25">25
-                                                        </option>
-                                                        <option value="50">50
-                                                        </option>
-                                                    </select><span class="dropdown currentlySelected w200" rel="dropdown178" style="width: 200px;"><a class="undefined" data-value="10" rel="dropdown178" href="javascript:void(0);">10
-                                            </a></span>
+                                                    <select id="messages-per-page" name="msgResultsPerPage" class="w200">
+                                                        @foreach ([10, 25, 50] as $pageSize)
+                                                            <option value="{{ $pageSize }}" @selected((int) old('msgResultsPerPage', $user->messages_per_page ?? 10) === $pageSize)>{{ $pageSize }}</option>
+                                                        @endforeach
+                                                    </select>
                                                 </div>
                                             </div>
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.auctioneer_notifications') }}</label>
-                                                <div class="thefield">
-                                                    <input type="hidden" name="auctioneerNotifications" value="0">
-                                                    <input type="checkbox" value="1" name="auctioneerNotifications" @checked($player->getUser()->auctioneer_notifications)>
-                                                </div>
+                                                @include('ingame.options.checkbox', ['field' => 'auctioneerNotifications', 'label' => 'auctioneer_notifications', 'checked' => $user->auctioneer_notifications])
                                             </div>
                                             <div class="fieldwrapper">
                                                 <label class="styled textBeefy">{{ __('t_ingame.options.economy_notifications') }}</label>
                                                 <div class="thefield">
-                                                    <input type="checkbox" name="economyNotifications">
+                                                    <input type="checkbox" disabled aria-label="{{ __('t_ingame.options.economy_notifications') }}">
+                                                    <span>{{ __('options.unavailable') }}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -406,16 +392,10 @@
                                         </div>
                                         <div class="group bborder" style="display: none;">
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.detailed_activity') }}</label>
-                                                <div class="thefield">
-                                                    <input type="checkbox" checked="" name="showActivityMinutes" value="1">
-                                                </div>
+                                                @include('ingame.options.checkbox', ['field' => 'showActivityMinutes', 'label' => 'detailed_activity', 'checked' => $user->show_galaxy_activity_minutes ?? true])
                                             </div>
                                             <div class="fieldwrapper">
-                                                <label class="styled textBeefy">{{ __('t_ingame.options.preserve_galaxy_system') }}</label>
-                                                <div class="thefield">
-                                                    <input type="checkbox" name="preserveSystemOnPlanetChange" value="1">
-                                                </div>
+                                                @include('ingame.options.checkbox', ['field' => 'preserveSystemOnPlanetChange', 'label' => 'preserve_galaxy_system', 'checked' => $user->preserve_galaxy_system])
                                             </div>
                                         </div>
                                     </div>
@@ -446,7 +426,8 @@
                                             </div>
                                             <div class="fieldwrapper center">
                                                 <div class="tooltip" style="cursor: default;" data-tooltip-title="{{ __('t_ingame.options.vacation_tooltip_min_days') }}">
-                                                    <button id="vacation-mode-button" type="button" class="ui-button ui-corner-all ui-widget" {{ (!$player->isInVacationMode() && !$player->canActivateVacationMode()) ? 'disabled' : '' }}>
+                                                    <button type="submit" form="change-vacation-mode" class="ui-button ui-corner-all ui-widget"
+                                                            @disabled($player->isInVacationMode() ? !$player->canDeactivateVacationMode() : !$player->canActivateVacationMode())>
                                                         @if($player->isInVacationMode())
                                                             {{ __('t_ingame.options.vacation_deactivate_btn') }}
                                                         @else
@@ -454,7 +435,6 @@
                                                         @endif
                                                     </button>
                                                 </div>
-                                                <input type="checkbox" name="urlaubs_modus" id="urlaubs_modus" class="{{ $player->isInVacationMode() ? 'onVacation' : 'notOnVacation' }}" {{ $player->isInVacationMode() ? 'checked' : '' }} style="display: none;">
                                             </div>
                                         </div>
 
@@ -469,11 +449,9 @@
                                                     {{ __('t_ingame.options.delete_account') }}
                                                 </label>
                                                 <div class="thefield">
-                                                    <input type="checkbox" name="db_deaktjava">
+                                                    <input type="checkbox" disabled aria-label="{{ __('t_ingame.options.delete_account') }}">
+                                                    <span>{{ __('options.unavailable') }}</span>
                                                 </div>
-                                            </div>
-                                            <div class="fieldwrapper">
-                                                <p>{{ __('t_ingame.options.delete_account_hint') }}</p>
                                             </div>
 
                                         </div>
@@ -493,91 +471,72 @@
     </div>
 
     <script type="text/javascript">
-        (function($) {
-            $.fn.validationEngineLanguage = function() {};
-            $.validationEngineLanguage = {
-                newLang: function() {
-                    $.validationEngineLanguage.allRules = 	{
-                        "minSize": {
-                            "regex": "none",
-                            "alertText": @json(__('t_ingame.options.validation_not_enough_chars'))},
-                        "email":{
-                            "regex":/^[a-zA-Z0-9_\.\-]+\@([a-zA-Z0-9\-]+\.)+[a-zA-Z0-9]{2,4}$/,
-                            "alertText": @json(__('t_ingame.options.validation_invalid_email'))},
-                        "noSpecialCharacters":{
-                            "regex":/^[a-zA-Z0-9\-_\s]+$/,
-                            "alertText": @json(__('t_ingame.options.validation_special_chars'))},
-                        "noBeginOrEndUnderscore":{
-                            "regex":/^([^_]+(.*[^_])?)?$/,
-                            "alertText": @json(__('t_ingame.options.validation_no_begin_end_underscore'))},
-                        "noBeginOrEndHyphen":{
-                            "regex":/^([^\-]+(.*[^\-])?)?$/,
-                            "alertText": @json(__('t_ingame.options.validation_no_begin_end_hyphen'))},
-                        "noBeginOrEndWhitespace":{
-                            "regex":/^([^\s]+(.*[^\s])?)?$/,
-                            "alertText": @json(__('t_ingame.options.validation_no_begin_end_whitespace'))},
-                        "notMoreThanThreeUnderscores":{
-                            "regex":/^[^_]*(_[^_]*){0,3}$/,
-                            "alertText": @json(__('t_ingame.options.validation_max_three_underscores'))},
-                        "notMoreThanThreeHyphen":{
-                            "regex":/^[^\-]*(\-[^\-]*){0,3}$/,
-                            "alertText": @json(__('t_ingame.options.validation_max_three_hyphens'))},
-                        "notMoreThanThreeWhitespaces":{
-                            "regex":/^[^\s]*(\s[^\s]*){0,3}$/,
-                            "alertText": @json(__('t_ingame.options.validation_max_three_spaces'))},
-                        "noCollocateUnderscores":{
-                            "regex":/^[^_]*(_[^_]+)*_?$/,
-                            "alertText": @json(__('t_ingame.options.validation_no_consecutive_underscores'))},
-                        "noCollocateHyphen":{
-                            "regex":/^[^\-]*(\-[^\-]+)*-?$/,
-                            "alertText": @json(__('t_ingame.options.validation_no_consecutive_hyphens'))},
-                        "noCollocateWhitespaces":{
-                            "regex":/^[^\s]*(\s[^\s]+)*\s?$/,
-                            "alertText": @json(__('t_ingame.options.validation_no_consecutive_spaces'))}
-
-                    }
-                }
-            }
-            $.validationEngineLanguage.newLang();
-        })(jQuery);
-    </script>
-
-    <script type="text/javascript">
         $(document).ready(function () {
-            passwordMinLength = 4;
-            passwordMaxLength = 128;
-            openGroup = 0;
-            selectedTab = 0;
-            tabsDisabled = false;
-            moveInProgress = false;
-            preferenceLoca = {!! json_encode([
-                'changeNameTitle'    => __('t_ingame.options.js_change_name_title'),
-                'changeNameQuestion' => __('t_ingame.options.js_change_name_question'),
-                'planetMoveQuestion' => __('t_ingame.options.js_planet_move_question'),
-                'tabDisabled'        => __('t_ingame.options.js_tab_disabled'),
-                'vacationModeQuestion' => __('t_ingame.options.js_vacation_question'),
-            ]) !!};
-            initPreferences();
+            const $form = $('#prefs');
+
+            $form.find('.wrap').each(function () {
+                $(this).children('.group').hide().first().show();
+            });
+            $('#preferencesTabs').tabs({ heightStyle: 'content' });
+
+            $form.find('.wrap > .bar').on('click', function () {
+                const $group = $(this).next('.group');
+                $group.siblings('.group:visible').slideUp('fast');
+                $group.filter(':hidden').slideDown('fast');
+            }).hover(function () {
+                $(this).addClass('bar-hover');
+            }, function () {
+                $(this).removeClass('bar-hover');
+            });
+
+            $('#newpass1').on('input', function () {
+                const value = this.value;
+                const checks = {
+                    length: value.length >= this.minLength && value.length <= this.maxLength,
+                    'mixed-case': /[a-z]/.test(value) && /[A-Z]/.test(value),
+                    'special-chars': /[^A-Za-z\d]/.test(value),
+                    numbers: /\d/.test(value)
+                };
+                Object.keys(checks).forEach(function (name) {
+                    $('#password-meter-status-' + name + ' img').css('visibility', checks[name] ? 'visible' : 'hidden');
+                });
+                const rating = Math.floor(Object.values(checks).filter(Boolean).length / 2);
+                ['low', 'medium', 'high'].forEach(function (name, index) {
+                    $('#password-meter-rating-' + name).toggleClass('arrow', index === rating);
+                });
+            });
+
+            $form.on('submit', function (event) {
+                const name = this.elements.new_username_username?.value.trim();
+                if (name) {
+                    event.preventDefault();
+                    errorBoxDecision(
+                        @json(__('t_ingame.options.js_change_name_title')),
+                        @json(__('t_ingame.options.js_change_name_question')).replace('%newName%', () => $('<span>').text(name).html()),
+                        LocalizationStrings.yes,
+                        LocalizationStrings.no,
+                        () => this.submit()
+                    );
+                }
+            });
+
+            $('#change-vacation-mode').on('submit', function (event) {
+                if (this.elements.vacation_mode.value === '1') {
+                    event.preventDefault();
+                    errorBoxDecision(
+                        LocalizationStrings.attention,
+                        @json(__('t_ingame.options.js_vacation_question')),
+                        LocalizationStrings.yes,
+                        LocalizationStrings.no,
+                        () => this.submit()
+                    );
+                }
+            });
 
             @if (session('success'))
                 fadeBox(@json(session('success')), false);
             @endif
 
-            $(".validateButtonGift").click(function() {
-                $(".validateButtonGift").hide();
-                $.get(
-                        '#emailvalidate.php?ajax=1&email=email@localdomain.local',
-                        function (data) {
-                            if (data == 1) {
-                                $(".validateDone").show();
-                            } else if(data == 0) {
-                                $(".validateErrorCounter").show();
-                            } else {
-                                $(".validateError").show();
-                            }
-                        }
-                );
-            });
         });
     </script>
 @endsection

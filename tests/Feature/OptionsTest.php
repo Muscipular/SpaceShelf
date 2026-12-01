@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Support\Facades\Hash;
 use OGame\Models\User;
+use OGame\Services\MessageService;
 use OGame\Services\PlayerService;
 use Tests\IsolatedAccountTestCase;
 
@@ -87,6 +88,77 @@ class OptionsTest extends IsolatedAccountTestCase
         ])->assertRedirect('/options')->assertSessionHas('success');
 
         $this->assertTrue(Hash::check('new-password', User::findOrFail($this->currentUserId)->password));
+    }
+
+    public function testDisplayPreferencesAreSavedAndUsed(): void
+    {
+        $this->post('/options', [
+            'eventsShow' => '1',
+            'msgResultsPerPage' => '25',
+            'disable_chat_bar' => '1',
+            'disable_outlaw_warning' => '1',
+            'showActivityMinutes' => '0',
+            'preserveSystemOnPlanetChange' => '1',
+            'auctioneerNotifications' => '0',
+            '_token' => csrf_token(),
+        ])->assertRedirect('/options')->assertSessionHas('success');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $this->currentUserId,
+            'fleet_event_display' => 1,
+            'messages_per_page' => 25,
+            'hide_chat_bar' => true,
+            'hide_outlaw_warning' => true,
+            'show_galaxy_activity_minutes' => false,
+            'preserve_galaxy_system' => true,
+            'auctioneer_notifications' => false,
+        ]);
+
+        $this->get('/options')->assertOk()
+            ->assertSee('<select id="events-show" name="eventsShow" class="w200">', false)
+            ->assertSee('<option value="25" selected>25</option>', false)
+            ->assertSee('reloadEventbox.detailOpenApplied = true;', false)
+            ->assertSee('style="display: none !important;"', false);
+
+        $player = resolve(PlayerService::class, ['player_id' => $this->currentUserId]);
+        $messages = new MessageService($player);
+        $this->assertSame(25, $messages->getMessagesForTab('system', 'system')['pagination']['perPage']);
+    }
+
+    public function testInvalidProbeCountDoesNotPartiallySaveOtherSettings(): void
+    {
+        $this->post('/options', [
+            'espionage_probes_amount' => '10.5',
+            'msgResultsPerPage' => '50',
+            '_token' => csrf_token(),
+        ])->assertRedirect('/options')->assertSessionHas('error');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $this->currentUserId,
+            'espionage_probes_amount' => null,
+            'messages_per_page' => 10,
+        ]);
+    }
+
+    public function testUsernameChangeEnforcesCooldownOnSave(): void
+    {
+        $this->post('/options', [
+            'new_username_username' => 'RenamedPlayer',
+            'espionage_probes_amount' => '6',
+            '_token' => csrf_token(),
+        ])->assertRedirect('/options')->assertSessionHas('success');
+
+        $this->post('/options', [
+            'new_username_username' => 'AnotherName',
+            'espionage_probes_amount' => '8',
+            '_token' => csrf_token(),
+        ])->assertRedirect('/options')->assertSessionHas('error');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $this->currentUserId,
+            'username' => 'RenamedPlayer',
+            'espionage_probes_amount' => 6,
+        ]);
     }
 
     /**

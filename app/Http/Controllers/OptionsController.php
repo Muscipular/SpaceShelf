@@ -2,7 +2,6 @@
 
 namespace OGame\Http\Controllers;
 
-use Exception;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -39,30 +38,18 @@ class OptionsController extends OGameController
     /**
      * Process change username submit request.
      *
-     * @param Request $request
+     * @param string $name
      * @param PlayerService $player
      *
-     * @return array<string,string>
-     * @throws Exception
+     * @return string|null
      */
-    public function processChangeUsername(Request $request, PlayerService $player): array|null
+    private function usernameError(string $name, PlayerService $player): ?string
     {
-        $name = $request->input('new_username_username');
-        if (!empty($name)) {
-            // Check if username validates.
-            $validationResult = $player->isUsernameValid($name);
-            if (!$validationResult['valid']) {
-                return array('error' => $validationResult['error']);
-            }
-
-            // Update username
-            $player->setUsername($name);
-            $player->save();
-
-            return array('success' => __('t_ingame.options.msg_settings_saved'));
+        if (($lastChange = $player->getLastUsernameChange()) && !$lastChange->addWeek()->isPast()) {
+            return __('t_ingame.options.username_change_once_week');
         }
 
-        return array();
+        return $player->isUsernameValid($name)['error'];
     }
 
     /**
@@ -71,38 +58,33 @@ class OptionsController extends OGameController
      * @param Request $request
      * @param PlayerService $player
      *
-     * @return array<string,string>
+     * @return RedirectResponse
      */
-    public function processVacationMode(Request $request, PlayerService $player): array
+    public function saveVacationMode(Request $request, PlayerService $player): RedirectResponse
     {
-        $vacationModeChecked = $request->has('urlaubs_modus');
+        $input = $request->validate(['vacation_mode' => 'required|boolean']);
+        $activate = (bool) $input['vacation_mode'];
+        $redirect = redirect()->route('options.index');
 
-        // If player is currently in vacation mode
-        if ($player->isInVacationMode()) {
-            // Player wants to deactivate vacation mode
-            if (!$vacationModeChecked) {
-                if ($player->canDeactivateVacationMode()) {
-                    $player->deactivateVacationMode();
-                    return array('success' => __('t_ingame.options.msg_vacation_deactivated'));
-                } else {
-                    return array('error' => __('t_ingame.options.msg_vacation_min_duration'));
-                }
-            }
-            // If checkbox is still checked while in vacation mode, do nothing
-            return array();
-        } else {
-            // Player is not in vacation mode and wants to activate it
-            if ($vacationModeChecked) {
-                if ($player->canActivateVacationMode()) {
-                    $player->activateVacationMode();
-                    return array('success' => __('t_ingame.options.msg_vacation_activated'));
-                } else {
-                    return array('error' => __('t_ingame.options.msg_vacation_fleets_in_transit'));
-                }
-            }
+        if ($activate === $player->isInVacationMode()) {
+            return $redirect;
         }
 
-        return array();
+        if ($activate) {
+            if (!$player->canActivateVacationMode()) {
+                return $redirect->with('error', __('t_ingame.options.msg_vacation_fleets_in_transit'));
+            }
+
+            $player->activateVacationMode();
+            return $redirect->with('success', __('t_ingame.options.msg_vacation_activated'));
+        }
+
+        if (!$player->canDeactivateVacationMode()) {
+            return $redirect->with('error', __('t_ingame.options.msg_vacation_min_duration'));
+        }
+
+        $player->deactivateVacationMode();
+        return $redirect->with('success', __('t_ingame.options.msg_vacation_deactivated'));
     }
 
     /**
@@ -138,52 +120,7 @@ class OptionsController extends OGameController
     }
 
     /**
-     * Save general and planet display preferences together when submitted.
-     *
-     * @param Request $request
-     * @param PlayerService $player
-     * @return array<string,string>|null
-     */
-    private function processPreferences(Request $request, PlayerService $player): array|null
-    {
-        $sorting = Validator::make($request->only(['settings_sort', 'settings_order']), [
-            'settings_sort' => 'sometimes|required|integer|between:0,4',
-            'settings_order' => 'sometimes|required|integer|in:0,1',
-        ]);
-        if ($sorting->fails()) {
-            return ['error' => $sorting->errors()->first()];
-        }
-
-        $sort = $sorting->validated();
-        $hasProbesAmount = $request->has('espionage_probes_amount');
-
-        if (!$hasProbesAmount && $sort === []) {
-            return null;
-        }
-
-        if ($hasProbesAmount) {
-            $amount = $request->input('espionage_probes_amount');
-            $amount = ($amount === '' || $amount === null) ? null : (int) $amount;
-            if ($amount !== null && $amount < 1) {
-                return ['error' => __('t_ingame.options.msg_probes_min_one')];
-            }
-            $player->setEspionageProbesAmount($amount);
-        }
-
-        $user = $player->getUser();
-        if (isset($sort['settings_sort'])) {
-            $user->planet_sort = (int) $sort['settings_sort'];
-        }
-        if (isset($sort['settings_order'])) {
-            $user->planet_sort_order = (int) $sort['settings_order'];
-        }
-        $player->save();
-
-        return ['success' => __('t_ingame.options.msg_settings_saved')];
-    }
-
-    /**
-     * Save handler for index() form.
+     * Validate and save the settings form in one write.
      *
      * @param Request $request
      * @param PlayerService $player
@@ -191,36 +128,67 @@ class OptionsController extends OGameController
      */
     public function save(Request $request, PlayerService $player): RedirectResponse
     {
-        if ($request->has('auctioneerNotifications')) {
-            $player->getUser()->forceFill(['auctioneer_notifications' => $request->boolean('auctioneerNotifications')])->save();
-        }
-        // Define change handlers.
-        $change_handlers = [
-            'processChangeUsername',
-            'processVacationMode',
-            'processPreferences',
+        $preferences = [
+            'settings_sort' => 'planet_sort',
+            'settings_order' => 'planet_sort_order',
+            'eventsShow' => 'fleet_event_display',
+            'msgResultsPerPage' => 'messages_per_page',
+            'auctioneerNotifications' => 'auctioneer_notifications',
+            'disable_chat_bar' => 'hide_chat_bar',
+            'disable_outlaw_warning' => 'hide_outlaw_warning',
+            'showActivityMinutes' => 'show_galaxy_activity_minutes',
+            'preserveSystemOnPlanetChange' => 'preserve_galaxy_system',
         ];
+        $rules = [
+            'settings_sort' => 'sometimes|required|integer|between:0,4',
+            'settings_order' => 'sometimes|required|integer|in:0,1',
+            'eventsShow' => 'sometimes|required|integer|in:1,2,3',
+            'msgResultsPerPage' => 'sometimes|required|integer|in:10,25,50',
+            'espionage_probes_amount' => 'sometimes|nullable|regex:/\A[0-9]{1,4}\z/|numeric|min:1',
+            'new_username_username' => 'sometimes|nullable|string|max:20',
+        ];
+        foreach (array_keys(array_diff_key($preferences, $rules)) as $field) {
+            $rules[$field] = 'sometimes|required|boolean';
+        }
 
-        // Loop through change handlers, execute them and if it triggers
-        // return its message.
-        foreach ($change_handlers as $method) {
-            $change_handler = $this->{$method}($request, $player);
-            if ($change_handler) {
-                if (!empty($change_handler['success_logout'])) {
-                    return redirect()->route('options.index')->with('success_logout', $change_handler['success_logout']);
-                }
+        $redirect = redirect()->route('options.index');
+        $validation = Validator::make($request->only(array_keys($rules)), $rules, [
+            'espionage_probes_amount.min' => __('t_ingame.options.msg_probes_min_one'),
+        ], [
+            'espionage_probes_amount' => rtrim(__('t_ingame.options.spy_probes_amount'), ' :'),
+            'new_username_username' => __('t_ingame.options.section_playername'),
+            'eventsShow' => __('t_ingame.options.always_show_events'),
+            'msgResultsPerPage' => __('t_ingame.options.msgs_per_page'),
+        ]);
+        if ($validation->fails()) {
+            $oldInput = array_filter($request->only(array_keys($rules)), static fn ($value) => is_scalar($value) || $value === null);
+            return $redirect->with('error', $validation->errors()->first())->withInput($oldInput);
+        }
 
-                if (!empty($change_handler[ 'success'])) {
-                    return redirect()->route('options.index')->with('success', $change_handler['success']);
-                }
+        $input = $validation->validated();
+        $name = $input['new_username_username'] ?? null;
+        if ($name !== null && ($error = $this->usernameError($name, $player)) !== null) {
+            return $redirect->with('error', $error)->withInput($input);
+        }
 
-                if (!empty($change_handler[ 'error'])) {
-                    return redirect()->route('options.index')->with('error', $change_handler['error']);
-                }
+        if ($name !== null) {
+            $player->setUsername($name);
+        }
+        if (array_key_exists('espionage_probes_amount', $input)) {
+            $amount = $input['espionage_probes_amount'];
+            $player->setEspionageProbesAmount($amount === null ? null : (int) $amount);
+        }
+        $user = $player->getUser();
+        foreach ($preferences as $field => $attribute) {
+            if (isset($input[$field])) {
+                $user->{$attribute} = (int) $input[$field];
             }
         }
 
-        // No actual change has been detected, return to index page.
-        return redirect()->route('options.index');
+        if ($input === []) {
+            return $redirect;
+        }
+        $player->save();
+        return $redirect->with('success', __('t_ingame.options.msg_settings_saved'));
     }
 }

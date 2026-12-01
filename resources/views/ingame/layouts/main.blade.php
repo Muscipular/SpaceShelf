@@ -882,7 +882,7 @@
                 };
                 var missleAttackLink = "{{ route('galaxy.missile-attack.overlay') }}?width=669&height=250";
                 var changeNickLink = "{{ route('changenick.overlay') }}";
-                var showOutlawWarning = true;
+                var showOutlawWarning = @json(!$currentPlayer->getUser()->hide_outlaw_warning);
                 var miniFleetLink = "{{ route('fleet.dispatch.sendminifleet') }}";
                 var ogameUrl = "{{ str_replace('/', '\/', URL::to('/')) }}";
                 var startpageUrl = "{{ str_replace('/', '\/', URL::to('/')) }}";
@@ -1720,6 +1720,21 @@ However, the Space Dock's engineers think that some of the remains can be salvag
 
 
             @yield('content')
+            @php($eventDisplay = $currentPlayer->getUser()->fleet_event_display ?? 2)
+            @if ($eventDisplay !== 2)
+                <script>
+                    @if ($eventDisplay === 1)
+                        reloadEventbox.detailOpenApplied = true;
+                    @else
+                        // Keep the shared list as the target of the legacy event handlers.
+                        const eventBoxes = document.querySelectorAll('[id="eventboxContent"]');
+                        eventBoxes.forEach((box, index) => {
+                            if (index > 0) box.remove();
+                        });
+                        document.getElementById('middle').append(eventBoxes[0]);
+                    @endif
+                </script>
+            @endif
         </div>
     </div>
     <div id="right">
@@ -1873,7 +1888,7 @@ However, the Space Dock's engineers think that some of the remains can be salvag
 </div>
 
 <!-- Chat Bar -->
-<div id="chatBar">
+<div id="chatBar" @if ($currentPlayer->getUser()->hide_chat_bar) style="display: none !important;" @endif>
     <ul class="chat_bar_list">
         <li id="chatBarPlayerList" class="chat_bar_pl_list_item">
             <div class="cb_playerlist_box"
