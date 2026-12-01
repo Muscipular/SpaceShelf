@@ -1720,7 +1720,9 @@ However, the Space Dock's engineers think that some of the remains can be salvag
 
 
             @yield('content')
-            @php($eventDisplay = $currentPlayer->getUser()->fleet_event_display ?? 2)
+            @php
+                $eventDisplay = $currentPlayer->getUser()->fleet_event_display ?? 2;
+            @endphp
             @if ($eventDisplay !== 2)
                 <script>
                     @if ($eventDisplay === 1)

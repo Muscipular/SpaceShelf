@@ -14,7 +14,9 @@
             {{ session('error') ?? $errors->first() }}
         </div>
     @endif
-    @php($user = $player->getUser())
+    @php
+        $user = $player->getUser();
+    @endphp
     <form method="post" id="change-password" action="{{ route('options.password') }}">
         @csrf
     </form>
