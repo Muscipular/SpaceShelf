@@ -14,6 +14,7 @@ use OGame\Services\{
 
 class GameObjectProduction
 {
+    public const CRAWLER_BASE_BONUS = 0.0002;
     /**
      * Metal production formula in \Closure format.
      * The function is given two arguments and expects a float return value,
@@ -410,7 +411,7 @@ class GameObjectProduction
         }
 
         // Base crawler bonus: each crawler provides 0.02% bonus
-        $crawlerBaseBonus = $effectiveCrawlers * 0.0002 * $crawlerPercentage;
+        $crawlerBaseBonus = $effectiveCrawlers * self::CRAWLER_BASE_BONUS * $crawlerPercentage;
 
         // Apply character class multiplier (Collector: +50% crawler effectiveness)
         if ($this->characterClassService) {

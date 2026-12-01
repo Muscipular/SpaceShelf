@@ -8,6 +8,26 @@ enum CharacterClass: int
     case GENERAL = 2;
     case DISCOVERER = 3;
 
+    public const MINE_MULTIPLIER = 1.25;
+    public const ENERGY_MULTIPLIER = 1.10;
+    public const TRANSPORT_SPEED = 2.0;
+    public const TRANSPORT_CAPACITY = 1.25;
+    public const CRAWLER_MULTIPLIER = 1.5;
+    public const CRAWLER_OVERLOAD = 150;
+    public const COMBAT_SPEED = 2.0;
+    public const RECYCLER_SPEED = 2.0;
+    public const FUEL_MULTIPLIER = 0.5;
+    public const SALVAGE_CAPACITY = 1.20;
+    public const COMBAT_LEVELS = 2;
+    public const FLEET_SLOTS = 2;
+    public const MOON_FIELDS = 5;
+    public const RESEARCH_TIME = 0.75;
+    public const PLANET_SIZE = 1.10;
+    public const EXPEDITION_SLOTS = 2;
+    public const ENEMY_CHANCE = 0.5;
+    public const PHALANX_RANGE = 1.20;
+    public const INACTIVE_LOOT = 0.75;
+
     /**
      * Get the display name of the character class.
      */
@@ -49,10 +69,15 @@ enum CharacterClass: int
      */
     public function getClassShipName(): string
     {
-        return match($this) {
-            self::COLLECTOR => 'Crawler',
-            self::GENERAL => 'Reaper',
-            self::DISCOVERER => 'Pathfinder',
+        return __('t_resources.'.$this->shipKey().'.title');
+    }
+
+    private function shipKey(): string
+    {
+        return match ($this) {
+            self::COLLECTOR => 'crawler',
+            self::GENERAL => 'reaper',
+            self::DISCOVERER => 'pathfinder',
         };
     }
 
@@ -71,42 +96,44 @@ enum CharacterClass: int
      */
     public function getBonuses(): array
     {
-        return match($this) {
+        $percent = static fn (float $factor): int => (int) round(abs($factor - 1) * 100);
+        $bonuses = match ($this) {
             self::COLLECTOR => [
-                '+25% mine production',
-                '+10% energy production',
-                '+100% speed for Transporters',
-                '+25% cargo bay for Transporters',
-                '+50% Crawler bonus',
-                '+10% more usable Crawlers with Geologist',
-                'Overload the Crawlers up to 150%',
-                '+10% discount on acceleration (building)',
+                'mines' => ['n' => $percent(self::MINE_MULTIPLIER)],
+                'energy' => ['n' => $percent(self::ENERGY_MULTIPLIER)],
+                'transport_speed' => ['n' => $percent(self::TRANSPORT_SPEED)],
+                'transport_capacity' => ['n' => $percent(self::TRANSPORT_CAPACITY)],
+                'crawler_bonus' => ['n' => $percent(self::CRAWLER_MULTIPLIER), 'ship' => $this->getClassShipName()],
+                'overload' => ['n' => self::CRAWLER_OVERLOAD, 'ship' => $this->getClassShipName()],
             ],
             self::GENERAL => [
-                '+100% speed for combat ships',
-                '+100% speed for Recyclers',
-                '-50% deuterium consumption for all ships',
-                '+20% cargo bay for Recyclers and Pathfinders',
-                'A small chance to immediately destroy a Deathstar once in a battle using a light fighter.',
-                'Wreckage at attack (transport to starting planet)',
-                '+2 combat research levels',
-                '+2 fleet slots',
-                '+5 additional Moon Fields',
-                'Detailed fleet speed settings',
-                '+10% discount on acceleration (shipyard)',
+                'combat_speed' => ['n' => $percent(self::COMBAT_SPEED)],
+                'recycler_speed' => ['n' => $percent(self::RECYCLER_SPEED), 'ship' => __('t_resources.recycler.title')],
+                'fuel' => ['n' => $percent(self::FUEL_MULTIPLIER)],
+                'salvage_capacity' => ['n' => $percent(self::SALVAGE_CAPACITY), 'first' => __('t_resources.recycler.title'), 'second' => __('t_resources.pathfinder.title')],
+                'manoeuvre' => ['fighter' => __('t_resources.light_fighter.title'), 'target' => __('t_resources.deathstar.title')],
+                'wreckage' => [],
+                'combat_levels' => ['n' => self::COMBAT_LEVELS],
+                'fleet_slots' => ['n' => self::FLEET_SLOTS],
+                'moon_fields' => ['n' => self::MOON_FIELDS],
+                'speed_settings' => [],
             ],
             self::DISCOVERER => [
-                '-25% research time',
-                'Increased gain on successful expeditions',
-                '+10% larger planets on colonisation',
-                'Debris fields created on expeditions will be visible in the Galaxy view.',
-                '+2 expeditions',
-                '-50% chance of expedition enemies',
-                '+20% phalanx range',
-                '75% loot from inactive players',
-                '+10% discount on acceleration (research)',
+                'research_time' => ['n' => $percent(self::RESEARCH_TIME)],
+                'expedition_yield' => [],
+                'planet_size' => ['n' => $percent(self::PLANET_SIZE)],
+                'debris' => [],
+                'expedition_slots' => ['n' => self::EXPEDITION_SLOTS],
+                'encounters' => ['n' => $percent(self::ENEMY_CHANCE)],
+                'scan' => ['n' => $percent(self::PHALANX_RANGE), 'facility' => __('t_resources.sensor_phalanx.title')],
+                'loot' => ['n' => (int) round(self::INACTIVE_LOOT * 100)],
             ],
         };
+        $lines = [];
+        foreach ($bonuses as $key => $values) {
+            $lines[] = __('t_class.bonuses.'.$key, $values);
+        }
+        return $lines;
     }
 
     /**
@@ -114,10 +141,6 @@ enum CharacterClass: int
      */
     public function getShipDescription(): string
     {
-        return match($this) {
-            self::COLLECTOR => 'The Crawler is a large trench vehicle that increases the production of mines and synthesizers. It is more agile than it looks but it is not particularly robust. Each Crawler increases metal production by 0.02%, crystal production by 0.02% and Deuterium production by 0.02%. As a collector, production also increases. The maximum total bonus depends on the overall level of your mines.',
-            self::GENERAL => "There's hardly anything more destructive than a ship of the Reaper class. These vessels combine fire power, strong shields, speed and capacity along with the unique ability to mine a portion of the created debris field directly after a battle. However this ability doesn't apply to combat against pirates or aliens.",
-            self::DISCOVERER => 'Pathfinders are fast and spacious. Their construction method is optimised for pushing into unknown territory. They are capable of discovering and mining debris fields during expeditions. Additionally they can find items out on expeditions. Total yield also increases.',
-        };
+        return __('t_resources.'.$this->shipKey().'.description_long');
     }
 }

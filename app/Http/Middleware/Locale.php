@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 class Locale
 {
     /** Supported application locales. */
-    public const SUPPORTED_LOCALES = ['en', 'it', 'nl', 'fr', 'zh-TW'];
+    public const SUPPORTED_LOCALES = ['en', 'it', 'nl', 'fr', 'zh-CN', 'zh-TW'];
 
     /**
      * Handle an incoming request.
@@ -19,7 +19,7 @@ class Locale
      * Resolves the locale in priority order — READ ONLY, never writes session or DB:
      * 1. Session key 'locale'  (written exclusively by LanguageController::switchLang)
      * 2. Authenticated user's  users.lang  DB column
-     * 3. Application default   (config/app.php → 'en')
+     * 3. Application default   (APP_LOCALE)
      *
      * NOTE: Do NOT write to the session here. Fortify regenerates the session during
      * login, so any Session::put() performed in middleware before the regeneration is

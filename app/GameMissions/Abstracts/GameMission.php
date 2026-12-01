@@ -73,9 +73,10 @@ abstract class GameMission
     {
     }
 
-    public static function getName(): string
+    public static function getName(?int $typeId = null): string
     {
-        return static::$name;
+        // 联合攻击与普通攻击共用一个任务类。
+        return $typeId === 2 ? __('t_ingame.fleet.mission_acs_attack') : __(static::$name);
     }
 
     public static function hasReturnMission(): bool

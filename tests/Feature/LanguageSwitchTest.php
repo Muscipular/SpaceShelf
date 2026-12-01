@@ -20,6 +20,21 @@ class LanguageSwitchTest extends IsolatedAccountTestCase
         $this->assertContains('fr', Locale::SUPPORTED_LOCALES);
     }
 
+    public function testSimplifiedChinesePreferenceSurvivesAFreshSession(): void
+    {
+        $this->get(route('language.switch', ['lang' => 'zh-CN']))->assertRedirect();
+        $user = User::findOrFail($this->currentUserId);
+        $this->assertSame('zh-CN', $user->lang);
+
+        session()->invalidate();
+        App::setLocale('en');
+        $this->actingAs($user)->get('/overview')
+            ->assertOk()
+            ->assertSee('<html lang="zh-CN">', false)
+            ->assertSee('简体中文');
+        $this->assertSame('登录', __('t_external.login.btn'));
+    }
+
     /**
      * Switching language updates session, user preference, and French translations.
      */

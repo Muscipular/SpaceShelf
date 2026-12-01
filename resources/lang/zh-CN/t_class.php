@@ -1,0 +1,30 @@
+<?php
+
+return [
+    'bonuses' => [
+        'mines' => '矿井产量提高 :n%',
+        'energy' => '能量产量提高 :n%',
+        'transport_speed' => '运输舰航速提高 :n%',
+        'transport_capacity' => '运输舰货舱容量增加 :n%',
+        'crawler_bonus' => '每台:ship的资源产量加成提高 :n%',
+        'overload' => ':ship的最高工作负荷提高至 :n%',
+        'combat_speed' => '战斗舰船航速提高 :n%',
+        'recycler_speed' => ':ship航速提高 :n%',
+        'fuel' => '所有舰船的重氢消耗降低 :n%',
+        'salvage_capacity' => ':first和:second的货舱容量增加 :n%',
+        'manoeuvre' => '每场战斗中，:fighter有一次小概率摧毁一艘:target的机会。',
+        'wreckage' => '进攻舰队幸存时，可将己方舰船残骸运回出发星球。',
+        'combat_levels' => '战斗科技的有效等级提高 :n 级',
+        'fleet_slots' => '可同时派出的舰队增加 :n 支',
+        'moon_fields' => '新形成的月球增加 :n 格可用空间',
+        'speed_settings' => '派遣舰队时可更精细地调节航速',
+        'research_time' => '研究耗时缩短 :n%',
+        'expedition_yield' => '远征成功时可带回更多资源',
+        'planet_size' => '新殖民星球的直径增加 :n%',
+        'debris' => '可在星系中看到远征产生的废墟',
+        'expedition_slots' => '可同时执行的远征增加 :n 次',
+        'encounters' => '远征遭遇敌人的概率降低 :n%',
+        'scan' => ':facility的扫描范围扩大 :n%',
+        'loot' => '攻击不活跃玩家时，最多可掠夺其 :n% 的资源',
+    ],
+];

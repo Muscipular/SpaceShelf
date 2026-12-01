@@ -51,7 +51,7 @@ class CharacterClassController extends OGameController
             'changeCost' => $changeCost,
             'classes' => $classes,
             'darkMatter' => $user->dark_matter,
-            'isFreeSelection' => !$user->character_class_free_used,
+            'isFreeSelection' => $changeCost === 0,
         ]);
     }
 
@@ -71,7 +71,7 @@ class CharacterClassController extends OGameController
         if ($user === null) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Not authenticated',
+                'message' => __('Not authenticated'),
             ], 401);
         }
 
@@ -83,7 +83,7 @@ class CharacterClassController extends OGameController
             if (!$this->characterClassService->canChangeClass($user, $newClass)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Not enough Dark Matter to change class',
+                    'message' => __('Not enough Dark Matter to change class'),
                     'lackingDM' => true,
                 ], 400);
             }
@@ -102,7 +102,7 @@ class CharacterClassController extends OGameController
         } catch (Exception $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => $e->getMessage(),
+                'message' => __($e->getMessage()),
             ], 400);
         }
     }
@@ -118,7 +118,7 @@ class CharacterClassController extends OGameController
         if ($user === null) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Not authenticated',
+                'message' => __('Not authenticated'),
             ], 401);
         }
 
@@ -135,7 +135,7 @@ class CharacterClassController extends OGameController
         } catch (Exception $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => $e->getMessage(),
+                'message' => __($e->getMessage()),
             ], 400);
         }
     }

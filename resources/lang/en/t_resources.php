@@ -1,5 +1,9 @@
 <?php
 
+use OGame\GameObjects\Models\Fields\GameObjectProduction;
+
+$crawlerRate = GameObjectProduction::CRAWLER_BASE_BONUS * 100;
+
 return [
     'metal_mine' => [
         'title'            => 'Metal Mine',
@@ -311,14 +315,14 @@ Due to their good cost/performance ratio solar satellites can solve a lot of ene
 
     'crawler' => [
         'title'            => 'Crawler',
-        'description'      => 'Crawlers increase the production of metal, crystal and Deuterium on their tasked planet each by 0.02%, 0.02% and 0.02% respectively. As a collector, production also increases. The maximum total bonus depends on the overall level of your mines.',
-        'description_long' => 'The Crawler is a large trench vehicle that increases the production of mines and synthesizers. It is more agile than it looks but it is not particularly robust. Each Crawler increases metal production by 0.02%, crystal production by 0.02% and Deuterium production by 0.02%. As a collector, production also increases. The maximum total bonus depends on the overall level of your mines.',
+        'description'      => "At standard load, each Crawler increases metal, crystal and deuterium production on its planet by {$crawlerRate}%.",
+        'description_long' => "The Crawler is a large trench vehicle that works alongside mines and synthesizers. It is agile for its size but lightly armoured. At standard load, each active vehicle increases metal, crystal and deuterium production by {$crawlerRate}%. Collectors get a larger bonus per vehicle. The combined levels of the planet's three mines determine how many Crawlers can work at once.",
     ],
 
     'pathfinder' => [
         'title'            => 'Pathfinder',
         'description'      => 'The Pathfinder is a quick and agile ship, purpose-built for expeditions into unknown sectors of space.',
-        'description_long' => 'The Pathfinder is the latest development in exploration technology. This ship was specially designed for members of the Discoverer class to maximize their potential. Equipped with advanced scanning systems and a large cargo hold for salvaging resources, the Pathfinder excels at expeditions. Its sophisticated sensors can detect valuable resources and anomalies that would go unnoticed by other ships. The ship combines a high speed with good cargo capacity, making it perfect for quick exploration missions and resource gathering from distant sectors.',
+        'description_long' => 'Built by Discoverers, the Pathfinder combines high speed with a large cargo hold. Its sensors spot resources that other ships miss, and it can recover materials from expedition debris fields in distant sectors.',
     ],
 
     // ---- Military Ships ----
@@ -384,7 +388,7 @@ Armed with a gigantic graviton cannon, the most advanced weapons system ever cre
     'reaper' => [
         'title'            => 'Reaper',
         'description'      => 'The Reaper is a powerful combat ship specialized for aggressive raiding and debris field harvesting.',
-        'description_long' => 'The Reaper represents the pinnacle of General class military engineering. This heavily armed vessel was designed for commanders who value both combat prowess and tactical flexibility. While its primary role is combat, the Reaper features reinforced cargo holds that allow it to harvest debris fields after battle. Its advanced targeting systems and heavy armour make it a formidable opponent, while its dual-purpose design means it can both create and profit from battlefield carnage. The ship is equipped with cutting-edge weapons technology and can hold its own against much larger vessels.',
+        'description_long' => 'Built by Generals, the Reaper combines heavy firepower and armour with speed and a spacious cargo hold. It can recover part of the debris immediately after a regular battle. This ability does not apply to expedition battles against pirates or aliens.',
     ],
 
     // ---- Defense ----

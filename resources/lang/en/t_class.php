@@ -1,0 +1,30 @@
+<?php
+
+return [
+    'bonuses' => [
+        'mines' => '+:n% mine production',
+        'energy' => '+:n% energy production',
+        'transport_speed' => '+:n% speed for transport ships',
+        'transport_capacity' => '+:n% cargo capacity for transport ships',
+        'crawler_bonus' => '+:n% production bonus per :ship',
+        'overload' => 'Raise :ship output to :n%',
+        'combat_speed' => '+:n% speed for combat ships',
+        'recycler_speed' => '+:n% speed for the :ship',
+        'fuel' => 'All ships consume :n% less deuterium',
+        'salvage_capacity' => '+:n% cargo capacity for the :first and :second',
+        'manoeuvre' => 'Once per battle, a :fighter has a small chance to destroy a :target.',
+        'wreckage' => 'Surviving attackers can carry wreckage back to their starting planet.',
+        'combat_levels' => '+:n effective combat research levels',
+        'fleet_slots' => '+:n fleet slots',
+        'moon_fields' => '+:n fields on new moons',
+        'speed_settings' => 'Fine-tune fleet speed',
+        'research_time' => 'Research takes :n% less time',
+        'expedition_yield' => 'Earn more resources from successful expeditions',
+        'planet_size' => 'Newly colonised planets have :n% greater diameter',
+        'debris' => 'See expedition debris fields in the galaxy view',
+        'expedition_slots' => '+:n expedition slots',
+        'encounters' => ':n% lower chance of hostile encounters on expeditions',
+        'scan' => '+:n% range for the :facility',
+        'loot' => 'Loot up to :n% of an inactive player’s resources',
+    ],
+];

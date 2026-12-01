@@ -357,7 +357,7 @@ trait ObjectAjaxTrait
             $energyPerUnit = abs($production_next->energy->get() - $production_current->energy->get());
 
             // Append the specific energy value to the description
-            $description .= " A solar satellite produces {$energyPerUnit} energy on this planet.";
+            $description .= ' '.__('On this planet, one additional :ship produces :amount energy.', ['ship' => $object->title, 'amount' => $energyPerUnit]);
         }
 
         // Special handling for Interplanetary Missiles to show range based on impulse drive level
@@ -367,7 +367,7 @@ trait ObjectAjaxTrait
             $missile_range = $planetPlayer !== null ? $planetPlayer->getMissileRange() : 0;
 
             // Append the specific range value to the description
-            $description .= " Your interplanetary missiles have got a coverage of {$missile_range} systems.";
+            $description .= ' '.__('Your :ship can reach targets up to :range systems away.', ['ship' => $object->title, 'range' => $missile_range]);
         }
 
         return $description;

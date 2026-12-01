@@ -230,7 +230,7 @@ class CharacterClassService
     public function getMineProductionBonus(User $user): float
     {
         if ($this->isCollector($user)) {
-            return 1.25; // +25%
+            return CharacterClass::MINE_MULTIPLIER; // +25%
         }
 
         return 1.0;
@@ -246,7 +246,7 @@ class CharacterClassService
     public function getEnergyProductionBonus(User $user): float
     {
         if ($this->isCollector($user)) {
-            return 1.10; // +10%
+            return CharacterClass::ENERGY_MULTIPLIER; // +10%
         }
 
         return 1.0;
@@ -262,7 +262,7 @@ class CharacterClassService
     public function getTransporterSpeedBonus(User $user): float
     {
         if ($this->isCollector($user)) {
-            return 2.0; // +100%
+            return CharacterClass::TRANSPORT_SPEED; // +100%
         }
 
         return 1.0;
@@ -278,7 +278,7 @@ class CharacterClassService
     public function getTransporterCargoBonus(User $user): float
     {
         if ($this->isCollector($user)) {
-            return 1.25; // +25%
+            return CharacterClass::TRANSPORT_CAPACITY; // +25%
         }
 
         return 1.0;
@@ -294,7 +294,7 @@ class CharacterClassService
     public function getCrawlerBonusMultiplier(User $user): float
     {
         if ($this->isCollector($user)) {
-            return 1.5; // +50%
+            return CharacterClass::CRAWLER_MULTIPLIER; // +50%
         }
 
         return 1.0;
@@ -310,7 +310,7 @@ class CharacterClassService
     public function getMaxCrawlerOverload(User $user): int
     {
         if ($this->isCollector($user)) {
-            return 150; // Can overload up to 150%
+            return CharacterClass::CRAWLER_OVERLOAD; // Can overload up to 150%
         }
 
         return 100; // Normal max is 100%
@@ -347,7 +347,7 @@ class CharacterClassService
     public function getCombatShipSpeedBonus(User $user): float
     {
         if ($this->isGeneral($user)) {
-            return 2.0; // +100%
+            return CharacterClass::COMBAT_SPEED; // +100%
         }
 
         return 1.0;
@@ -363,7 +363,7 @@ class CharacterClassService
     public function getRecyclerSpeedBonus(User $user): float
     {
         if ($this->isGeneral($user)) {
-            return 2.0; // +100%
+            return CharacterClass::RECYCLER_SPEED; // +100%
         }
 
         return 1.0;
@@ -379,7 +379,7 @@ class CharacterClassService
     public function getDeuteriumConsumptionMultiplier(User $user): float
     {
         if ($this->isGeneral($user)) {
-            return 0.5; // -50% consumption
+            return CharacterClass::FUEL_MULTIPLIER; // -50% consumption
         }
 
         return 1.0;
@@ -395,7 +395,7 @@ class CharacterClassService
     public function getRecyclerPathfinderCargoBonus(User $user): float
     {
         if ($this->isGeneral($user)) {
-            return 1.20; // +20%
+            return CharacterClass::SALVAGE_CAPACITY; // +20%
         }
 
         return 1.0;
@@ -410,7 +410,7 @@ class CharacterClassService
     public function getAdditionalCombatResearchLevels(User $user): int
     {
         if ($this->isGeneral($user)) {
-            return 2;
+            return CharacterClass::COMBAT_LEVELS;
         }
 
         return 0;
@@ -425,7 +425,7 @@ class CharacterClassService
     public function getAdditionalFleetSlots(User $user): int
     {
         if ($this->isGeneral($user)) {
-            return 2;
+            return CharacterClass::FLEET_SLOTS;
         }
 
         return 0;
@@ -440,7 +440,7 @@ class CharacterClassService
     public function getAdditionalMoonFields(User $user): int
     {
         if ($this->isGeneral($user)) {
-            return 5;
+            return CharacterClass::MOON_FIELDS;
         }
 
         return 0;
@@ -485,7 +485,7 @@ class CharacterClassService
     public function getResearchTimeMultiplier(User $user): float
     {
         if ($this->isDiscoverer($user)) {
-            return 0.75; // -25% research time
+            return CharacterClass::RESEARCH_TIME; // -25% research time
         }
 
         return 1.0;
@@ -518,7 +518,7 @@ class CharacterClassService
     public function getPlanetSizeBonus(User $user): float
     {
         if ($this->isDiscoverer($user)) {
-            return 1.10; // +10% planet size
+            return CharacterClass::PLANET_SIZE; // +10% planet size
         }
 
         return 1.0;
@@ -533,7 +533,7 @@ class CharacterClassService
     public function getAdditionalExpeditions(User $user): int
     {
         if ($this->isDiscoverer($user)) {
-            return 2;
+            return CharacterClass::EXPEDITION_SLOTS;
         }
 
         return 0;
@@ -549,7 +549,7 @@ class CharacterClassService
     public function getExpeditionEnemyChanceMultiplier(User $user): float
     {
         if ($this->isDiscoverer($user)) {
-            return 0.5; // -50% chance
+            return CharacterClass::ENEMY_CHANCE; // -50% chance
         }
 
         return 1.0;
@@ -565,7 +565,7 @@ class CharacterClassService
     public function getPhalanxRangeBonus(User $user): float
     {
         if ($this->isDiscoverer($user)) {
-            return 1.20; // +20%
+            return CharacterClass::PHALANX_RANGE; // +20%
         }
 
         return 1.0;
@@ -581,7 +581,7 @@ class CharacterClassService
     public function getExpeditionSlotsBonus(User $user): int
     {
         if ($this->isDiscoverer($user)) {
-            return 2; // +2 expedition slots
+            return CharacterClass::EXPEDITION_SLOTS; // +2 expedition slots
         }
 
         return 0;
@@ -597,7 +597,7 @@ class CharacterClassService
     public function getInactiveLootPercentage(User $user): float
     {
         if ($this->isDiscoverer($user)) {
-            return 0.75; // 75% loot
+            return CharacterClass::INACTIVE_LOOT; // 75% loot
         }
 
         return 0.5; // Default 50%
