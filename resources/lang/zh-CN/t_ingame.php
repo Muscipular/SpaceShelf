@@ -371,6 +371,9 @@ return [
         'planets_colonized'            => '已殖民星球',
         'expedition_fleet'             => '远征舰队',
         'admiral_needed'               => '您需要一位上将才能使用此功能。',
+        'expedition_no_templates'      => '请先在舰队页保存一个模板。',
+        'expedition_template_missing'  => '未找到舰队模板。',
+        'expedition_sent'              => '远征舰队已出发。',
         'send'                         => '发送',
 
         'legend'                       => '图例',

@@ -130,6 +130,15 @@
   "Cannot deactivate character class while fleet missions are active. Please wait for all fleets to return.": "舰队执行任务时无法停用职业，请等所有舰队返回。",
   "On this planet, one additional :ship produces :amount energy.": "在这颗星球上，每增加一颗:ship可多获得 :amount 能量。",
   "Your :ship can reach targets up to :range systems away.": "你的:ship射程为 :range 个太阳系。",
+  "Fleets cannot be sent to this target. You have to research Astrophysics first.": "请先研究天体物理学。",
+  "Not enough resources on the planet to send the fleet.": "出发地的燃料不足。",
+  "Not enough units on the planet to send the fleet. Units required: :units": "出发地的舰船不足。所需舰船：:units。",
+  "Not enough resources or units on the planet to send the fleet.": "出发地的资源或舰船不足。",
+  "Maximum number of fleets reached.": "没有空余的舰队槽。",
+  "You are conducting too many expeditions at the same time.": "没有空余的远征槽。",
+  "An expedition must consist of at least one ship.": "远征舰队至少需要一艘非间谍探测器的舰船。",
+  "You don't have sufficient storage capacity!": "舰队的燃料容量不足。",
+  "You cannot send missions while in vacation mode!": "休假模式下无法派遣舰队。",
   "Research bonus": "研究加成",
   "Character class bonus": "职业加成"
 }

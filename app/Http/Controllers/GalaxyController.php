@@ -13,6 +13,7 @@ use OGame\GameMessages\WarDeclared;
 use OGame\Models\Alliance;
 use OGame\Models\Enums\PlanetType;
 use OGame\Models\FleetMission;
+use OGame\Models\FleetTemplate;
 use OGame\Models\Highscore;
 use OGame\Models\Planet;
 use OGame\Models\Planet\Coordinate;
@@ -73,6 +74,12 @@ class GalaxyController extends OGameController
             $system = (int)$system_qs;
         }
 
+        $hasAdmiral = $player->hasAdmiral();
+        $isInVacationMode = $player->isInVacationMode();
+        $expeditionTemplates = $hasAdmiral && !$isInVacationMode
+            ? FleetTemplate::where('user_id', $player->getId())->orderBy('id')->get(['id', 'name'])
+            : collect();
+
         return view('ingame.galaxy.index')->with([
             'current_galaxy' => $galaxy,
             'current_system' => $system,
@@ -83,7 +90,9 @@ class GalaxyController extends OGameController
             'used_slots' => $player->getFleetSlotsInUse(),
             'max_slots' => $player->getFleetSlotsMax(),
             'max_galaxies' => $settingsService->numberOfGalaxies(),
-            'is_in_vacation_mode' => $player->isInVacationMode(),
+            'is_in_vacation_mode' => $isInVacationMode,
+            'has_admiral' => $hasAdmiral,
+            'expedition_templates' => $expeditionTemplates,
             'planet_relocation_cost' => (int)$settingsService->get('planet_relocation_cost', 240000),
         ]);
     }

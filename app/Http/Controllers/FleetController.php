@@ -3,6 +3,7 @@
 namespace OGame\Http\Controllers;
 
 use Exception;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,6 +13,7 @@ use OGame\Factories\PlanetServiceFactory;
 use OGame\GameConstants\UniverseConstants;
 use OGame\GameMessages\FleetUnionInvite as FleetUnionInviteMessage;
 use OGame\GameMissions\BattleEngine\Services\TacticalRetreatService;
+use OGame\GameMissions\ExpeditionMission;
 use OGame\GameObjects\Models\Units\UnitCollection;
 use OGame\Models\Enums\PlanetType;
 use OGame\Models\FleetMission;
@@ -660,6 +662,64 @@ class FleetController extends OGameController
                 'newAjaxToken' => csrf_token(),
             ]);
         }
+    }
+
+    public function dispatchExpeditionTemplate(Request $request, PlayerService $player, FleetMissionService $fleetMissionService, SettingsService $settingsService): JsonResponse
+    {
+        if (!$player->hasAdmiral()) {
+            return $this->validationErrorResponse(__('t_ingame.galaxy.admiral_needed'));
+        }
+
+        $template = FleetTemplate::where('user_id', $player->getId())
+            ->find($request->integer('template_id'));
+        if ($template === null) {
+            return $this->validationErrorResponse(__('t_ingame.galaxy.expedition_template_missing'));
+        }
+
+        $galaxy = $request->integer('galaxy');
+        $system = $request->integer('system');
+        $position = UniverseConstants::EXPEDITION_POSITION;
+        $coordinateError = $this->validateCoordinates($galaxy, $system, $position, $settingsService->numberOfGalaxies());
+        if ($coordinateError !== null) {
+            return $this->validationErrorResponse($coordinateError);
+        }
+
+        $missionType = ExpeditionMission::getTypeId();
+        if ($settingsService->missionBlockedByAttackBlock($missionType)) {
+            return $this->validationErrorResponse(__('The attack block is active. In that time only friendly fleets can be started.'));
+        }
+
+        try {
+            $units = new UnitCollection();
+            foreach ($template->ships as $shipId => $amount) {
+                if ($amount > 0) {
+                    $units->addUnit(ObjectService::getUnitObjectById((int)$shipId), (int)$amount);
+                }
+            }
+
+            $mission = $fleetMissionService->createNewFromPlanet(
+                $player->planets->current(),
+                new Coordinate($galaxy, $system, $position),
+                PlanetType::Planet,
+                $missionType,
+                $units,
+                new Resources(0, 0, 0, 0),
+                speedPercent: 10.0,
+                holdingHours: 1
+            );
+        } catch (QueryException $e) {
+            report($e);
+            return $this->validationErrorResponse(__('t_ingame.fleet.dispatch_impossible'));
+        } catch (Exception $e) {
+            return $this->validationErrorResponse(__($e->getMessage()));
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => __('t_ingame.galaxy.expedition_sent'),
+            'deuterium_consumption' => $mission->deuterium_consumption,
+            'used_fleet_slots' => $player->getFleetSlotsInUse(),
+        ]);
     }
 
     /**

@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Testing\TestResponse;
+use OGame\Models\Enums\PlanetType;
 use OGame\Models\FleetTemplate;
+use OGame\Models\Resources;
 use OGame\Models\User;
 use Tests\IsolatedAccountTestCase;
 
@@ -11,6 +14,118 @@ use Tests\IsolatedAccountTestCase;
  */
 class FleetTemplatesTest extends IsolatedAccountTestCase
 {
+    public function testGalaxyTemplateDispatchRequiresAnActiveAdmiral(): void
+    {
+        $user = User::findOrFail($this->currentUserId);
+        $user->admiral_expires_at = now()->subMinute();
+        $user->save();
+        $this->actingAs($user);
+
+        $template = $this->createExpeditionTemplate($user->id);
+        $this->get(route('galaxy.index'))
+            ->assertOk()
+            ->assertViewHas('has_admiral', false)
+            ->assertDontSee('id="sendExpeditionFleetTemplateFleet"', false)
+            ->assertSee('id="expeditionbutton"', false);
+
+        $this->sendExpeditionTemplate($template)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('errors.0.message', __('t_ingame.galaxy.admiral_needed'));
+        $this->assertDatabaseMissing('fleet_missions', ['user_id' => $user->id, 'mission_type' => 15]);
+    }
+
+    public function testGalaxyTemplateDispatchOnlyUsesThePlayersOwnTemplates(): void
+    {
+        $this->activateAdmiral();
+        $ownTemplate = $this->createExpeditionTemplate($this->currentUserId);
+        $foreignTemplate = $this->createExpeditionTemplate($this->createUser()->id);
+
+        $this->get(route('galaxy.index'))
+            ->assertOk()
+            ->assertViewHas('expedition_templates', fn ($templates) => $templates->pluck('id')->all() === [$ownTemplate->id])
+            ->assertSee('id="sendExpeditionFleetTemplateFleet"', false);
+
+        $this->sendExpeditionTemplate($foreignTemplate)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('errors.0.message', __('t_ingame.galaxy.expedition_template_missing'));
+        $this->assertDatabaseMissing('fleet_missions', ['user_id' => $this->currentUserId, 'mission_type' => 15]);
+    }
+
+    public function testGalaxyTemplateDispatchUsesTheSavedShipsAndFixedExpeditionSettings(): void
+    {
+        $this->activateAdmiral();
+        $this->playerSetResearchLevel('astrophysics', 2);
+        $this->planetAddUnit('large_cargo', 5);
+        $this->planetAddResources(new Resources(0, 0, 10000, 0));
+        $template = $this->createExpeditionTemplate($this->currentUserId);
+        $origin = $this->planetService->getPlanetCoordinates();
+        $targetSystem = $origin->system > 1 ? $origin->system - 1 : 2;
+
+        $this->sendExpeditionTemplate($template, [
+            'system' => $targetSystem,
+            'position' => 1,
+            'mission' => 3,
+            'holdingtime' => 2,
+            'am203' => 1,
+        ])->assertJsonPath('success', true);
+
+        $this->assertDatabaseHas('fleet_missions', [
+            'user_id' => $this->currentUserId,
+            'planet_id_from' => $this->currentPlanetId,
+            'mission_type' => 15,
+            'galaxy_to' => $origin->galaxy,
+            'system_to' => $targetSystem,
+            'position_to' => 16,
+            'type_to' => PlanetType::DeepSpace->value,
+            'time_holding' => 3600,
+            'large_cargo' => 3,
+        ]);
+    }
+
+    public function testGalaxyTemplateDispatchRejectsMissingShips(): void
+    {
+        $this->activateAdmiral();
+        $this->playerSetResearchLevel('astrophysics', 1);
+        $this->planetAddResources(new Resources(0, 0, 10000, 0));
+        $template = $this->createExpeditionTemplate($this->currentUserId);
+
+        $this->sendExpeditionTemplate($template)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('errors.0.message', __('Not enough units on the planet to send the fleet. Units required: :units', [
+                'units' => 'large_cargo',
+            ]));
+        $this->assertDatabaseMissing('fleet_missions', ['user_id' => $this->currentUserId, 'mission_type' => 15]);
+    }
+
+    private function activateAdmiral(): void
+    {
+        $user = User::findOrFail($this->currentUserId);
+        $user->admiral_expires_at = now()->addDay();
+        $user->save();
+        $this->actingAs($user);
+    }
+
+    private function createExpeditionTemplate(int $userId): FleetTemplate
+    {
+        return FleetTemplate::create([
+            'user_id' => $userId,
+            'name' => 'Expedition template',
+            'ships' => [203 => 3],
+        ]);
+    }
+
+    private function sendExpeditionTemplate(FleetTemplate $template, array $overrides = []): TestResponse
+    {
+        $origin = $this->planetService->getPlanetCoordinates();
+
+        return $this->post(route('fleet.templates.sendexpedition'), $overrides + [
+            '_token' => csrf_token(),
+            'template_id' => $template->id,
+            'galaxy' => $origin->galaxy,
+            'system' => $origin->system,
+        ]);
+    }
+
     /**
      * Test that getting templates returns empty array initially.
      */

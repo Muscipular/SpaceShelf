@@ -130,10 +130,8 @@
                     'LOCA_GALAXY_LEGEND_HONORABLE_TARGET_EXPLANATION' => __('t_ingame.galaxy.honorable_target_explanation'),
                     'LOCA_GALAXY_SYSTEM_DISCOVERY'                   => __('t_ingame.galaxy.discoveries'),
                     'LOCA_GALAXY_SYSTEM_DISCOVERY_TOOLTIP'           => __('t_ingame.galaxy.discoveries_tooltip'),
-                    'LOCA_EXPEDITION_FLEET_TEMPLATE'                 => __('t_ingame.galaxy.expedition_fleet'),
                     'LOCA_FLEET_SEND'                                => __('t_ingame.fleet.send_fleet'),
                     'LOCA_ALL_SEND'                                  => __('t_ingame.galaxy.send'),
-                    'LOCA_FLEET_TEMPLATE_ADMIRAL_NEEDED'             => __('t_ingame.galaxy.admiral_needed'),
                 ];
             @endphp
             var galaxyLoca = @json($galaxyLocaData);
@@ -147,7 +145,6 @@
             var toGalaxyLink = "#?page=ingame&component=galaxy&galaxy=2&system=3";
             var mobile = false;
             var inProgress = false;
-            var expeditionFleetTemplates = [];
 
             function initGalaxy()
             {
@@ -215,7 +212,7 @@
                     });
                 initSpySystem();
                 tabletInitGalaxy();
-                initExpeditionFleetTemplates();
+                bindExpeditionTemplateDispatch();
                 loadContentNew(galaxy, system);
 
             }
@@ -242,14 +239,73 @@
                 location.href = expeditionLink + "?mission=15&galaxy=" + galaxy + "&system=" + system + "&position=16&type=1";
             }
 
+            function bindExpeditionTemplateDispatch()
+            {
+                const template = $('#galaxyExpeditionTemplateSelect');
+                const sendButton = $('#sendExpeditionFleetTemplateFleet');
+                if (!sendButton.length) {
+                    return;
+                }
+
+                const fallbackError = @json(__('t_ingame.fleet.dispatch_impossible'));
+                const csrfToken = $('meta[name="csrf-token"]').attr('content');
+                let displayedSystem;
+
+                // Navigation can change the input fields before the galaxy table updates.
+                $(document).on('ajaxSuccess.expeditionTemplate', function (event, xhr, settings, response) {
+                    if (settings.url === galaxyContentLink && response?.system) {
+                        displayedSystem = response.system;
+                    }
+                });
+
+                function syncButtons() {
+                    const hasTemplate = Boolean(template.val());
+                    $('#expeditionbutton').toggle(!hasTemplate);
+                    sendButton.toggle(hasTemplate).prop('disabled', !hasTemplate);
+                }
+
+                $('#galaxyExpeditionFleetTemplateContainer').on('keyup', function (event) {
+                    event.stopPropagation();
+                });
+                template.on('change', syncButtons);
+                syncButtons();
+                sendButton.on('click', function () {
+                    const templateId = template.val();
+                    if (!displayedSystem || inProgress || $('#galaxyLoading').is(':visible') || !templateId || sendButton.prop('disabled')) {
+                        return;
+                    }
+
+                    sendButton.prop('disabled', true);
+                    template.prop('disabled', true);
+                    $.post(sendButton.data('url'), {
+                        _token: csrfToken,
+                        template_id: templateId,
+                        galaxy: displayedSystem.galaxy,
+                        system: displayedSystem.system
+                    }, null, 'json').done(function (response) {
+                        const message = response.success
+                            ? response.message
+                            : (response.errors?.[0]?.message || fallbackError);
+                        showNotification($('<span>').text(message).html(), response.success ? 'success' : 'error');
+
+                        if (response.success) {
+                            deductGalaxyDeuterium(response.deuterium_consumption);
+                            $('#slotUsed').text(response.used_fleet_slots);
+                            getAjaxEventbox();
+                            refreshFleetEvents(true);
+                        }
+                    }).fail(function () {
+                        showNotification(fallbackError, 'error');
+                    }).always(function () {
+                        template.prop('disabled', false);
+                        syncButtons();
+                    });
+                });
+            }
+
         </script>
 
         <div id="inhalt">
-            <div id="expeditionFleetOverlay" style="display:none;">
-                <div id="expeditionfleettemplatecomponent">
-
-                </div>
-            </div>
             <div id="galaxyHeader" class="ct_head_row">
                 <form action="{{ route('galaxy.ajax') }}" name="galaform" method="post">
                     <span class="galaxy_icons galaxy tooltip tpd-hideOnClickOutside" title=""></span>
@@ -478,8 +534,12 @@
                             </div>
                             <div id="expeditionDebrisSlotActions">
                                 <div id="galaxyExpeditionFleetTemplateContainer"
-                                     class="tooltip hideTooltipOnMouseenter disabled"
-                                     title="{{ __('t_ingame.galaxy.admiral_needed') }}"
+                                     @class(['tooltip hideTooltipOnMouseenter disabled' => $expedition_templates->isEmpty()])
+                                     @if (!$has_admiral)
+                                         title="{{ __('t_ingame.galaxy.admiral_needed') }}"
+                                     @elseif ($expedition_templates->isEmpty())
+                                         title="{{ __('t_ingame.galaxy.expedition_no_templates') }}"
+                                     @endif
                                 >
                                     <a id="expeditionFleetTemplateBtn"
                                        class="dark_highlight_tablet"
@@ -487,18 +547,26 @@
                                         <span class="icon icon_combatunits"></span>
                                         <span class="expedtionFleetTemplateBtnTitle">{{ __('t_ingame.galaxy.expedition_fleet') }}</span>
                                     </a>
-                                    <select class="expeditionFleetTemplateSelect" size="1" title="test"
-                                            id="expeditionFleetTemplateSelect" disabled>
-                                        <option value="0">-</option>
+                                    <select id="galaxyExpeditionTemplateSelect"
+                                            aria-label="{{ __('t_ingame.galaxy.expedition_fleet') }}"
+                                            @disabled($expedition_templates->isEmpty())>
+                                        <option value="">-</option>
+                                        @foreach ($expedition_templates as $template)
+                                            <option value="{{ $template->id }}">{{ $template->name }}</option>
+                                        @endforeach
                                     </select>
                                 </div>
 
                                 <div id="expeditionbutton" class="btn_blue float_right btn_system_action" onClick="doExpedition();">
                                     {{ __('t_ingame.fleet.mission_expedition') }}
                                 </div>
-                                <div id="sendExpeditionFleetTemplateFleet" class="btn_blue float_right btn_system_action" style="display: none" onClick="sendExpedtionFleetFromTemplate()" disabled>
-                                    {{ __('t_ingame.galaxy.send') }}
-                                </div>
+                                @if ($expedition_templates->isNotEmpty())
+                                    <button type="button" id="sendExpeditionFleetTemplateFleet"
+                                            class="btn_blue float_right btn_system_action" style="display: none"
+                                            data-url="{{ route('fleet.templates.sendexpedition') }}" disabled>
+                                        {{ __('t_ingame.galaxy.send') }}
+                                    </button>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -552,15 +620,9 @@
         </div>
         <br class="clearfix">
         <script type="text/javascript">
-            var checkTargetUrl = "#?page=componentOnly&component=fleetdispatch&action=checkTarget&asJson=1"
-            var missionExpedition = 15
-            var spaceObjectTypePlanet = 1
-            var expeditionPosition = 16
-
-            // Update deuterium after phalanx scan
-            function updateDeuteriumAfterScan(scanCost) {
-                if (scanCost && typeof resourcesBar !== 'undefined') {
-                    var newDeuterium = resourcesBar.resources.deuterium.amount - scanCost;
+            function deductGalaxyDeuterium(cost) {
+                if (cost && typeof resourcesBar !== 'undefined') {
+                    var newDeuterium = resourcesBar.resources.deuterium.amount - cost;
                     resourcesBar.resources.deuterium.amount = newDeuterium;
                     var deuteriumElement = $('#resources_deuterium');
                     deuteriumElement.attr('data-raw', newDeuterium);
@@ -584,7 +646,7 @@
                     },
                     success: function(response) {
                         if (response.success) {
-                            updateDeuteriumAfterScan(response.scan_cost);
+                            deductGalaxyDeuterium(response.scan_cost);
                             showPhalanxResults(response);
                         } else {
                             alert('Phalanx scan failed: ' + (response.error || 'Unknown error'));
@@ -710,7 +772,7 @@
                     },
                     success: function(response) {
                         if (response.success) {
-                            updateDeuteriumAfterScan(response.scan_cost);
+                            deductGalaxyDeuterium(response.scan_cost);
                             updatePhalanxContent(response);
                         } else {
                             alert('Phalanx refresh failed: ' + (response.error || 'Unknown error'));

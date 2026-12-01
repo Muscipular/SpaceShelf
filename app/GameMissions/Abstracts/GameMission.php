@@ -226,8 +226,9 @@ abstract class GameMission
                 $unitNames[] = $unit->unitObject->machine_name;
             }
 
-            $unitNames = implode(', ', $unitNames);
-            throw new Exception('Not enough units on the planet to send the fleet. Units required: ' . $unitNames);
+            throw new Exception(__('Not enough units on the planet to send the fleet. Units required: :units', [
+                'units' => implode(', ', $unitNames),
+            ]));
         }
 
         $player = $planet->getPlayer();

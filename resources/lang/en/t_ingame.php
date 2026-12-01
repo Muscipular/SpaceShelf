@@ -455,6 +455,9 @@ return [
         'planets_colonized'            => 'Planets colonized',
         'expedition_fleet'             => 'Expedition Fleet',
         'admiral_needed'               => 'You need an Admiral to use this feature.',
+        'expedition_no_templates'      => 'Create a fleet template on the Fleet page first.',
+        'expedition_template_missing'  => 'Fleet template not found.',
+        'expedition_sent'              => 'Expedition fleet sent.',
         'send'                         => 'send',
 
         // Legend tooltip
