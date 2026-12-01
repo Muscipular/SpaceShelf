@@ -451,18 +451,18 @@ $objects = [
     ],
 
     'kraken' => [
-        'title'       => 'KRAKEN',
-        'description' => '将当前正在建造的建筑物的建造时间缩短 <b>:duration</b>。',
+        'title'       => __('KRAKEN', [], 'zh-CN'),
+        'description' => '将当前建筑的建造时间缩短 <b>:duration</b>。',
     ],
 
     'detroid' => [
-        'title'       => 'DETROID',
-        'description' => '将当前造船厂合约的建造时间缩短 <b>:duration</b>。',
+        'title'       => __('DETROID', [], 'zh-CN'),
+        'description' => '将当前造船厂队列的生产时间缩短 <b>:duration</b>。',
     ],
 
     'newtron' => [
-        'title'       => 'NEWTRON',
-        'description' => '将所有正在进行的研究的研究时间缩短 <b>:duration</b>。',
+        'title'       => __('NEWTRON', [], 'zh-CN'),
+        'description' => '将当前研究的时间缩短 <b>:duration</b>。',
     ],
 ];
 

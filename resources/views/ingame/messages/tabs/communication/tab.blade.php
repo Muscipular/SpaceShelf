@@ -1,3 +1,6 @@
+@php
+    $editorItemLabels = (array) trans()->get('t_items.editor', [], null, false);
+@endphp
 <div id="communicationTab">
     <div class="tab_ctn">
         <div class="js_subtabs_communication ui-tabs ui-corner-all ui-widget ui-widget-content">
@@ -233,310 +236,287 @@
                                                         </li>
                                                         <li class="markItUpSeparator">-</li>
                                                         <li class="markItUpButton markItUpButton5 item markItUpDropMenu">
-                                                            <a href="" title="Item">Item</a>
+                                                            <a href="" title="{{ __('t_ingame.messages.bbcode_item') }}">{{ __('t_ingame.messages.bbcode_item') }}</a>
                                                             <ul class="">
                                                                 <li class="markItUpButton markItUpButton5-1 "><a href=""
-                                                                                                                 title="">Researchers</a>
+                                                                                                                 title="">{{ $editorItemLabels['Researchers'] ?? 'Researchers' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-2 "><a href=""
-                                                                                                                 title="">Traders</a>
+                                                                                                                 title="">{{ $editorItemLabels['Traders'] ?? 'Traders' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-3 "><a href=""
-                                                                                                                 title="">Warriors</a>
+                                                                                                                 title="">{{ $editorItemLabels['Warriors'] ?? 'Warriors' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-4 "><a href=""
-                                                                                                                 title="">Bronze
-                                                                        Crystal Booster</a></li>
+                                                                                                                 title="">{{ $editorItemLabels['Bronze Crystal Booster'] ?? 'Bronze Crystal Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-5 "><a href=""
-                                                                                                                 title="">Bronze
-                                                                        Deuterium Booster</a></li>
+                                                                                                                 title="">{{ $editorItemLabels['Bronze Deuterium Booster'] ?? 'Bronze Deuterium Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-6 "><a href=""
-                                                                                                                 title="">Bronze
-                                                                        Metal Booster</a></li>
+                                                                                                                 title="">{{ $editorItemLabels['Bronze Metal Booster'] ?? 'Bronze Metal Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-7 "><a href=""
-                                                                                                                 title="">Discoverer</a>
+                                                                                                                 title="">{{ $editorItemLabels['Discoverer'] ?? 'Discoverer' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-8 "><a href=""
-                                                                                                                 title="">Collector</a>
+                                                                                                                 title="">{{ $editorItemLabels['Collector'] ?? 'Collector' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-9 "><a href=""
-                                                                                                                 title="">General</a>
+                                                                                                                 title="">{{ $editorItemLabels['General'] ?? 'General' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-10 "><a
-                                                                            href="" title="">Bronze Crystal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Crystal Booster'] ?? 'Bronze Crystal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-11 "><a
-                                                                            href="" title="">Bronze Crystal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Crystal Booster'] ?? 'Bronze Crystal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-12 "><a
-                                                                            href="" title="">Bronze Crystal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Crystal Booster'] ?? 'Bronze Crystal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-13 "><a
-                                                                            href="" title="">Silver Crystal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Crystal Booster'] ?? 'Silver Crystal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-14 "><a
-                                                                            href="" title="">Silver Crystal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Crystal Booster'] ?? 'Silver Crystal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-15 "><a
-                                                                            href="" title="">Silver Crystal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Crystal Booster'] ?? 'Silver Crystal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-16 "><a
-                                                                            href="" title="">Gold Crystal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Crystal Booster'] ?? 'Gold Crystal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-17 "><a
-                                                                            href="" title="">Gold Crystal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Crystal Booster'] ?? 'Gold Crystal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-18 "><a
-                                                                            href="" title="">Gold Crystal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Crystal Booster'] ?? 'Gold Crystal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-19 "><a
-                                                                            href="" title="">Platinum Crystal
-                                                                        Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Platinum Crystal Booster'] ?? 'Platinum Crystal Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-20 "><a
-                                                                            href="" title="">Platinum Crystal
-                                                                        Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Platinum Crystal Booster'] ?? 'Platinum Crystal Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-21 "><a
-                                                                            href="" title="">Platinum Crystal
-                                                                        Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Platinum Crystal Booster'] ?? 'Platinum Crystal Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-22 "><a
-                                                                            href="" title="">DETROID Bronze</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['DETROID Bronze'] ?? 'DETROID Bronze' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-23 "><a
-                                                                            href="" title="">DETROID Gold</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['DETROID Gold'] ?? 'DETROID Gold' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-24 "><a
-                                                                            href="" title="">DETROID Platinum</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['DETROID Platinum'] ?? 'DETROID Platinum' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-25 "><a
-                                                                            href="" title="">DETROID Silver</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['DETROID Silver'] ?? 'DETROID Silver' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-26 "><a
-                                                                            href="" title="">Bronze Deuterium
-                                                                        Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Deuterium Booster'] ?? 'Bronze Deuterium Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-27 "><a
-                                                                            href="" title="">Bronze Deuterium
-                                                                        Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Deuterium Booster'] ?? 'Bronze Deuterium Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-28 "><a
-                                                                            href="" title="">Bronze Deuterium
-                                                                        Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Deuterium Booster'] ?? 'Bronze Deuterium Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-29 "><a
-                                                                            href="" title="">Silver Deuterium
-                                                                        Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Deuterium Booster'] ?? 'Silver Deuterium Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-30 "><a
-                                                                            href="" title="">Silver Deuterium
-                                                                        Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Deuterium Booster'] ?? 'Silver Deuterium Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-31 "><a
-                                                                            href="" title="">Silver Deuterium
-                                                                        Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Deuterium Booster'] ?? 'Silver Deuterium Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-32 "><a
-                                                                            href="" title="">Gold Deuterium Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Deuterium Booster'] ?? 'Gold Deuterium Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-33 "><a
-                                                                            href="" title="">Gold Deuterium Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Deuterium Booster'] ?? 'Gold Deuterium Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-34 "><a
-                                                                            href="" title="">Gold Deuterium Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Deuterium Booster'] ?? 'Gold Deuterium Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-35 "><a
-                                                                            href="" title="">Platinum Deuterium
-                                                                        Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Platinum Deuterium Booster'] ?? 'Platinum Deuterium Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-36 "><a
-                                                                            href="" title="">Platinum Deuterium
-                                                                        Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Platinum Deuterium Booster'] ?? 'Platinum Deuterium Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-37 "><a
-                                                                            href="" title="">Platinum Deuterium
-                                                                        Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Platinum Deuterium Booster'] ?? 'Platinum Deuterium Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-38 "><a
-                                                                            href="" title="">Energy Booster Bronze</a>
+                                                                            href="" title="">{{ $editorItemLabels['Energy Booster Bronze'] ?? 'Energy Booster Bronze' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-39 "><a
-                                                                            href="" title="">Energy Booster Bronze</a>
+                                                                            href="" title="">{{ $editorItemLabels['Energy Booster Bronze'] ?? 'Energy Booster Bronze' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-40 "><a
-                                                                            href="" title="">Energy Booster Bronze</a>
+                                                                            href="" title="">{{ $editorItemLabels['Energy Booster Bronze'] ?? 'Energy Booster Bronze' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-41 "><a
-                                                                            href="" title="">Energy Booster Silver</a>
+                                                                            href="" title="">{{ $editorItemLabels['Energy Booster Silver'] ?? 'Energy Booster Silver' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-42 "><a
-                                                                            href="" title="">Energy Booster Silver</a>
+                                                                            href="" title="">{{ $editorItemLabels['Energy Booster Silver'] ?? 'Energy Booster Silver' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-43 "><a
-                                                                            href="" title="">Energy Booster Silver</a>
+                                                                            href="" title="">{{ $editorItemLabels['Energy Booster Silver'] ?? 'Energy Booster Silver' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-44 "><a
-                                                                            href="" title="">Energy Booster Gold</a>
+                                                                            href="" title="">{{ $editorItemLabels['Energy Booster Gold'] ?? 'Energy Booster Gold' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-45 "><a
-                                                                            href="" title="">Energy Booster Gold</a>
+                                                                            href="" title="">{{ $editorItemLabels['Energy Booster Gold'] ?? 'Energy Booster Gold' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-46 "><a
-                                                                            href="" title="">Energy Booster Gold</a>
+                                                                            href="" title="">{{ $editorItemLabels['Energy Booster Gold'] ?? 'Energy Booster Gold' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-47 "><a
-                                                                            href="" title="">Energy Booster Platinum</a>
+                                                                            href="" title="">{{ $editorItemLabels['Energy Booster Platinum'] ?? 'Energy Booster Platinum' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-48 "><a
-                                                                            href="" title="">Energy Booster Platinum</a>
+                                                                            href="" title="">{{ $editorItemLabels['Energy Booster Platinum'] ?? 'Energy Booster Platinum' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-49 "><a
-                                                                            href="" title="">Energy Booster Platinum</a>
+                                                                            href="" title="">{{ $editorItemLabels['Energy Booster Platinum'] ?? 'Energy Booster Platinum' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-50 "><a
-                                                                            href="" title="">Bronze Expedition Slots</a>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Expedition Slots'] ?? 'Bronze Expedition Slots' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-51 "><a
-                                                                            href="" title="">Bronze Expedition Slots</a>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Expedition Slots'] ?? 'Bronze Expedition Slots' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-52 "><a
-                                                                            href="" title="">Bronze Expedition Slots</a>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Expedition Slots'] ?? 'Bronze Expedition Slots' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-53 "><a
-                                                                            href="" title="">Silver Expedition Slots</a>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Expedition Slots'] ?? 'Silver Expedition Slots' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-54 "><a
-                                                                            href="" title="">Silver Expedition Slots</a>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Expedition Slots'] ?? 'Silver Expedition Slots' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-55 "><a
-                                                                            href="" title="">Silver Expedition Slots</a>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Expedition Slots'] ?? 'Silver Expedition Slots' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-56 "><a
-                                                                            href="" title="">Gold Expedition Slots</a>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Expedition Slots'] ?? 'Gold Expedition Slots' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-57 "><a
-                                                                            href="" title="">Gold Expedition Slots</a>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Expedition Slots'] ?? 'Gold Expedition Slots' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-58 "><a
-                                                                            href="" title="">Gold Expedition Slots</a>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Expedition Slots'] ?? 'Gold Expedition Slots' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-59 "><a
-                                                                            href="" title="">Bronze Fleet Slots</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Fleet Slots'] ?? 'Bronze Fleet Slots' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-60 "><a
-                                                                            href="" title="">Bronze Fleet Slots</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Fleet Slots'] ?? 'Bronze Fleet Slots' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-61 "><a
-                                                                            href="" title="">Bronze Fleet Slots</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Fleet Slots'] ?? 'Bronze Fleet Slots' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-62 "><a
-                                                                            href="" title="">Silver Fleet Slots</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Fleet Slots'] ?? 'Silver Fleet Slots' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-63 "><a
-                                                                            href="" title="">Silver Fleet Slots</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Fleet Slots'] ?? 'Silver Fleet Slots' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-64 "><a
-                                                                            href="" title="">Silver Fleet Slots</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Fleet Slots'] ?? 'Silver Fleet Slots' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-65 "><a
-                                                                            href="" title="">Gold Fleet Slots</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Fleet Slots'] ?? 'Gold Fleet Slots' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-66 "><a
-                                                                            href="" title="">Gold Fleet Slots</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Fleet Slots'] ?? 'Gold Fleet Slots' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-67 "><a
-                                                                            href="" title="">Gold Fleet Slots</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Fleet Slots'] ?? 'Gold Fleet Slots' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-68 "><a
-                                                                            href="" title="">KRAKEN Bronze</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['KRAKEN Bronze'] ?? 'KRAKEN Bronze' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-69 "><a
-                                                                            href="" title="">KRAKEN Gold</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['KRAKEN Gold'] ?? 'KRAKEN Gold' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-70 "><a
-                                                                            href="" title="">KRAKEN Platinum
-                                                                        (Lifeforms)</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['KRAKEN Platinum (Lifeforms)'] ?? 'KRAKEN Platinum (Lifeforms)' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-71 "><a
-                                                                            href="" title="">KRAKEN Bronze
-                                                                        (Lifeforms)</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['KRAKEN Bronze (Lifeforms)'] ?? 'KRAKEN Bronze (Lifeforms)' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-72 "><a
-                                                                            href="" title="">KRAKEN Gold (Lifeforms)</a>
+                                                                            href="" title="">{{ $editorItemLabels['KRAKEN Gold (Lifeforms)'] ?? 'KRAKEN Gold (Lifeforms)' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-73 "><a
-                                                                            href="" title="">KRAKEN Silver
-                                                                        (Lifeforms)</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['KRAKEN Silver (Lifeforms)'] ?? 'KRAKEN Silver (Lifeforms)' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-74 "><a
-                                                                            href="" title="">KRAKEN Platinum</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['KRAKEN Platinum'] ?? 'KRAKEN Platinum' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-75 "><a
-                                                                            href="" title="">KRAKEN Silver</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['KRAKEN Silver'] ?? 'KRAKEN Silver' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-76 "><a
-                                                                            href="" title="">Bronze Metal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Metal Booster'] ?? 'Bronze Metal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-77 "><a
-                                                                            href="" title="">Bronze Metal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Metal Booster'] ?? 'Bronze Metal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-78 "><a
-                                                                            href="" title="">Bronze Metal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Metal Booster'] ?? 'Bronze Metal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-79 "><a
-                                                                            href="" title="">Silver Metal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Metal Booster'] ?? 'Silver Metal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-80 "><a
-                                                                            href="" title="">Silver Metal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Metal Booster'] ?? 'Silver Metal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-81 "><a
-                                                                            href="" title="">Silver Metal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Metal Booster'] ?? 'Silver Metal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-82 "><a
-                                                                            href="" title="">Gold Metal Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Metal Booster'] ?? 'Gold Metal Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-83 "><a
-                                                                            href="" title="">Gold Metal Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Metal Booster'] ?? 'Gold Metal Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-84 "><a
-                                                                            href="" title="">Gold Metal Booster</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Metal Booster'] ?? 'Gold Metal Booster' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-85 "><a
-                                                                            href="" title="">Platinum Metal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Platinum Metal Booster'] ?? 'Platinum Metal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-86 "><a
-                                                                            href="" title="">Platinum Metal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Platinum Metal Booster'] ?? 'Platinum Metal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-87 "><a
-                                                                            href="" title="">Platinum Metal Booster</a>
+                                                                            href="" title="">{{ $editorItemLabels['Platinum Metal Booster'] ?? 'Platinum Metal Booster' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-88 "><a
-                                                                            href="" title="">Bronze Moon Fields</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Moon Fields'] ?? 'Bronze Moon Fields' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-89 "><a
-                                                                            href="" title="">Gold Moon Fields</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Moon Fields'] ?? 'Gold Moon Fields' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-90 "><a
-                                                                            href="" title="">Platinum Moon Fields</a>
+                                                                            href="" title="">{{ $editorItemLabels['Platinum Moon Fields'] ?? 'Platinum Moon Fields' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-91 "><a
-                                                                            href="" title="">Silver Moon Fields</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Moon Fields'] ?? 'Silver Moon Fields' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-92 "><a
-                                                                            href="" title="">Bronze M.O.O.N.S.</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze M.O.O.N.S.'] ?? 'Bronze M.O.O.N.S.' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-93 "><a
-                                                                            href="" title="">Bronze M.O.O.N.S.</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze M.O.O.N.S.'] ?? 'Bronze M.O.O.N.S.' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-94 "><a
-                                                                            href="" title="">Gold M.O.O.N.S.</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Gold M.O.O.N.S.'] ?? 'Gold M.O.O.N.S.' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-95 "><a
-                                                                            href="" title="">Gold M.O.O.N.S.</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Gold M.O.O.N.S.'] ?? 'Gold M.O.O.N.S.' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-96 "><a
-                                                                            href="" title="">Silver M.O.O.N.S.</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Silver M.O.O.N.S.'] ?? 'Silver M.O.O.N.S.' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-97 "><a
-                                                                            href="" title="">Silver M.O.O.N.S.</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Silver M.O.O.N.S.'] ?? 'Silver M.O.O.N.S.' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-98 "><a
-                                                                            href="" title="">NEWTRON Bronze</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['NEWTRON Bronze'] ?? 'NEWTRON Bronze' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-99 "><a
-                                                                            href="" title="">NEWTRON Gold</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['NEWTRON Gold'] ?? 'NEWTRON Gold' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-100 "><a
-                                                                            href="" title="">NEWTRON Bronze
-                                                                        (Lifeforms)</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['NEWTRON Bronze (Lifeforms)'] ?? 'NEWTRON Bronze (Lifeforms)' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-101 "><a
-                                                                            href="" title="">NEWTRON Gold
-                                                                        (Lifeforms)</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['NEWTRON Gold (Lifeforms)'] ?? 'NEWTRON Gold (Lifeforms)' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-102 "><a
-                                                                            href="" title="">NEWTRON Platinum
-                                                                        (Lifeforms)</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['NEWTRON Platinum (Lifeforms)'] ?? 'NEWTRON Platinum (Lifeforms)' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-103 "><a
-                                                                            href="" title="">NEWTRON Silver
-                                                                        (Lifeforms)</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['NEWTRON Silver (Lifeforms)'] ?? 'NEWTRON Silver (Lifeforms)' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-104 "><a
-                                                                            href="" title="">NEWTRON Platinum</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['NEWTRON Platinum'] ?? 'NEWTRON Platinum' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-105 "><a
-                                                                            href="" title="">NEWTRON Silver</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['NEWTRON Silver'] ?? 'NEWTRON Silver' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-106 "><a
-                                                                            href="" title="">Bronze Planet Fields</a>
+                                                                            href="" title="">{{ $editorItemLabels['Bronze Planet Fields'] ?? 'Bronze Planet Fields' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-107 "><a
-                                                                            href="" title="">Gold Planet Fields</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Gold Planet Fields'] ?? 'Gold Planet Fields' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-108 "><a
-                                                                            href="" title="">Platinum Planet Fields</a>
+                                                                            href="" title="">{{ $editorItemLabels['Platinum Planet Fields'] ?? 'Platinum Planet Fields' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-109 "><a
-                                                                            href="" title="">Silver Planet Fields</a>
+                                                                            href="" title="">{{ $editorItemLabels['Silver Planet Fields'] ?? 'Silver Planet Fields' }}</a>
                                                                 </li>
                                                                 <li class="markItUpButton markItUpButton5-110 "><a
-                                                                            href="" title="">Complete Resource
-                                                                        Package</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Complete Resource Package'] ?? 'Complete Resource Package' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-111 "><a
-                                                                            href="" title="">Crystal Package</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Crystal Package'] ?? 'Crystal Package' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-112 "><a
-                                                                            href="" title="">Deuterium Package</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Deuterium Package'] ?? 'Deuterium Package' }}</a></li>
                                                                 <li class="markItUpButton markItUpButton5-113 "><a
-                                                                            href="" title="">Metal Package</a></li>
+                                                                            href="" title="">{{ $editorItemLabels['Metal Package'] ?? 'Metal Package' }}</a></li>
                                                             </ul>
                                                             <span class="dropdown_arr"></span></li>
                                                         <li class="markItUpButton markItUpButton6 player"><a href=""

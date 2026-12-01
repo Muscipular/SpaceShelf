@@ -95,11 +95,11 @@
 <li class="slide_0 panel activePage" style="width: 335px; height: 332px;">
     @foreach($shopItems as $item)
         @php
-            // Costruiamo il titolo: es. "KRAKEN" + " " + "Gold"
-            $itemName = __('t_resources.' . $item['name_key'] . '.title') . ' ' . __('t_ingame.shop.tier_' . $item['tier_key']);
-
-            // Corretto il parametro da 'time' a 'duration' per matchare la traduzione
-            $itemDesc = __('t_resources.' . $item['name_key'] . '.description', ['duration' => '<b>' . $item['duration'] . '</b>']);
+            $itemName = __(':item :tier', [
+                'item' => __('t_resources.' . $item['name_key'] . '.title'),
+                'tier' => __('t_ingame.shop.tier_' . $item['tier_key']),
+            ]);
+            $itemDesc = __('t_resources.' . $item['name_key'] . '.description', ['duration' => __($item['duration'])]);
 
             // Assembliamo il tooltip completo compatibile col JS di OGame
             $tooltip = $itemName . '|' . $itemDesc . '<br /><br />' .
