@@ -20,35 +20,40 @@ class AuctioneerTest extends IsolatedAccountTestCase
         return DB::table('auction_rounds')->where(['slot_date' => $start->toDateString(), 'slot_hour' => 10])->first();
     }
 
-    public function testBusinessDayUsesGmtPlusEightAcrossUtcMidnight(): void
+    public function testEveryHourOpensARoundAndMidnightStartsANewGmtPlusEightDay(): void
     {
         $service = app(AuctionService::class);
         $player = $this->planetService->getPlayer();
-        $first = Carbon::parse('2025-05-31 22:00:00', 'UTC');
+        $first = Carbon::parse('2025-05-31 16:00:00', 'UTC');
         $this->travelTo($first->copy()->subSecond());
         $service->tick();
         $state = $service->state($player);
         $this->assertNull($state['round']);
         $this->assertSame($first->timestamp, $state['next']);
         $this->assertSame('GMT+08:00', $state['timezone_label']);
-        for ($i = 0; $i < 18; $i++) {
+        for ($i = 0; $i < 24; $i++) {
             $this->travelTo($first->copy()->addHours($i));
             $service->tick();
             $this->assertDatabaseHas('auction_rounds', [
-                'slot_date' => '2025-06-01', 'slot_hour' => 6 + $i, 'starts_at' => $first->timestamp + 3600 * $i,
+                'slot_date' => '2025-06-01', 'slot_hour' => $i, 'starts_at' => $first->timestamp + 3600 * $i,
             ]);
             $this->assertSame('open', $service->state($player)['phase']);
         }
         $tomorrow = $first->copy()->addDay();
-        $this->travelTo($first->copy()->addHours(17)->addMinutes(46));
+        $this->travelTo($first->copy()->addHours(23)->addMinutes(46));
         $service->tick();
         $this->assertSame($tomorrow->timestamp, $service->state($player)['next']);
-        $this->travelTo($first->copy()->addHours(18));
-        $service->tick();
+        $this->assertSame(24, DB::table('auction_rounds')->where('slot_date', '2025-06-01')->count());
+
+        $this->travelTo($tomorrow);
         $state = $service->state($player);
         $this->assertNull($state['round']);
         $this->assertSame($tomorrow->timestamp, $state['next']);
-        $this->assertSame(18, DB::table('auction_rounds')->where('slot_date', '2025-06-01')->count());
+        $service->tick();
+        $this->assertDatabaseHas('auction_rounds', [
+            'slot_date' => '2025-06-02', 'slot_hour' => 0, 'starts_at' => $tomorrow->timestamp,
+        ]);
+        $this->assertSame('open', $service->state($player)['phase']);
     }
 
     private function bidData(int $amount): array

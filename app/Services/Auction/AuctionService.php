@@ -21,7 +21,7 @@ class AuctionService
         }
         $clock = now(self::TIMEZONE);
         $start = $clock->copy()->startOfHour();
-        if ($start->hour < 6 || $clock->timestamp >= $start->timestamp + 2100) {
+        if ($clock->timestamp >= $start->timestamp + 2100) {
             return;
         }
         $slot = ['slot_date' => $start->toDateString(), 'slot_hour' => $start->hour];
@@ -74,12 +74,9 @@ class AuctionService
     {
         $clock = now(self::TIMEZONE);
         $next = $clock->copy()->startOfHour()->addHour();
-        if ($next->hour < 6) {
-            $next->setTime(6, 0);
-        }
         $round = DB::table('auction_rounds')->where('slot_date', $clock->toDateString())
             ->where('slot_hour', $clock->hour)->first();
-        if (!$round && $clock->hour >= 6 && $clock->minute < 35) {
+        if (!$round && $clock->minute < 35) {
             $next = $clock->copy()->startOfHour();
         }
         $state = ['round' => null, 'phase' => 'waiting', 'now' => $clock->timestamp, 'next' => $next->timestamp,
