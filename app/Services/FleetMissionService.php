@@ -17,6 +17,7 @@ use OGame\Models\Enums\PlanetType;
 use OGame\Models\FleetMission;
 use OGame\Models\Planet\Coordinate;
 use OGame\Models\Resources;
+use OGame\Models\User;
 
 /**
  * Class FleetMissionService.
@@ -52,7 +53,7 @@ class FleetMissionService
      * @param float $speed_percent
      * @return int
      */
-    public function calculateFleetMissionDuration(PlanetService $fromPlanet, Coordinate $to, UnitCollection $units, GameMission|null $mission = null, float $speed_percent = 10): int
+    public function calculateFleetMissionDuration(PlanetService $fromPlanet, Coordinate $to, UnitCollection $units, GameMission|null $mission = null, float $speed_percent = 10, PlanetType $targetType = PlanetType::Planet, ?array $speedSnapshot = null): int
     {
         // Get slowest unit speed.
         $player = $fromPlanet->getPlayer();
@@ -60,7 +61,14 @@ class FleetMissionService
             throw new Exception('Planet has no owner.');
         }
 
-        $slowest_speed = $units->getSlowestUnitSpeed($player);
+        $snapshot = $speedSnapshot ?? $this->speedSnapshot($fromPlanet, $to, $units, $mission?->getTypeId(), $targetType);
+        $speeds = [];
+        foreach ($units->units as $entry) {
+            if ($entry->amount > 0) {
+                $speeds[] = $snapshot[(string) $entry->unitObject->id] ?? $entry->unitObject->properties->speed->calculate($player)->totalValue;
+            }
+        }
+        $slowest_speed = min($speeds);
         $distance = $this->calculateFleetMissionDistance($fromPlanet, $to);
 
         // Determine which fleet speed to use based on mission type.
@@ -172,7 +180,40 @@ class FleetMissionService
      * @param float $speedPercent The speed percent of the fleet.
      * @return float|mixed The consumption of the fleet mission.
      */
-    public function calculateConsumption(PlanetService $fromPlanet, UnitCollection $ships, Coordinate $targetCoordinate, int $holdingHours, float $speedPercent)
+    public function allianceFlightFactor(PlanetService $origin, Coordinate $target, ?int $missionType, PlanetType $targetType = PlanetType::Planet): float
+    {
+        $player = $origin->getPlayer();
+        if (!$player) {
+            return 1.0;
+        }
+        $class = app(AllianceClassService::class)->forUser($player->getUser());
+        if ($class === \OGame\Enums\AllianceClass::RESEARCHER
+            && ($missionType === 15 || ($missionType === null && $target->position === 16 && $targetType !== PlanetType::DebrisField))) {
+            return 1.10;
+        }
+        if ($class === \OGame\Enums\AllianceClass::WARRIOR && in_array($targetType, [PlanetType::Planet, PlanetType::Moon], true)) {
+            $ally = User::whereKey($player->getId())->value('alliance_id');
+            $sameAlliance = \OGame\Models\Planet::where('galaxy', $target->galaxy)->where('system', $target->system)
+                ->where('planet', $target->position)->where('planet_type', $targetType->value)->where('destroyed', 0)
+                ->whereIn('user_id', User::where('alliance_id', $ally)->select('id'))->exists();
+            if ($sameAlliance) {
+                return 1.10;
+            }
+        }
+        return 1.0;
+    }
+
+    public function speedSnapshot(PlanetService $origin, Coordinate $target, UnitCollection $units, ?int $missionType, PlanetType $targetType): array
+    {
+        $factor = $this->allianceFlightFactor($origin, $target, $missionType, $targetType);
+        $result = [];
+        foreach ($units->units as $entry) {
+            $result[(string) $entry->unitObject->id] = $entry->unitObject->properties->speed->calculate($origin->getPlayer())->totalValue * $factor;
+        }
+        return $result;
+    }
+
+    public function calculateConsumption(PlanetService $fromPlanet, UnitCollection $ships, Coordinate $targetCoordinate, int $holdingHours, float $speedPercent, PlanetType $targetType = PlanetType::Planet)
     {
         $player = $fromPlanet->getPlayer();
         if ($player === null) {
@@ -183,7 +224,7 @@ class FleetMissionService
         $holdingCosts = 0;
 
         $distance = $this->calculateFleetMissionDistance($fromPlanet, $targetCoordinate);
-        $duration = $this->calculateFleetMissionDuration($fromPlanet, $targetCoordinate, $ships, null, $speedPercent);
+        $duration = $this->calculateFleetMissionDuration($fromPlanet, $targetCoordinate, $ships, null, $speedPercent, $targetType);
         $speedValue = max(0.5, $duration * $this->settingsService->fleetSpeed() - 10);
         foreach ($ships->units as $shipEntry) {
             // Get the ship object and amount
@@ -191,7 +232,7 @@ class FleetMissionService
             $shipAmount = $shipEntry->amount; // Amount of ships
 
             // Calculate the speed of the ship
-            $ship_speed = $ship->properties->speed->calculate($player)->totalValue;
+            $ship_speed = $ship->properties->speed->calculate($player)->totalValue * $this->allianceFlightFactor($fromPlanet, $targetCoordinate, null, $targetType);
 
             if (!empty($shipAmount)) {
                 $shipSpeedValue = 35000 / $speedValue * sqrt($distance * 10 / $ship_speed);

@@ -986,6 +986,10 @@ class PlayerService
      */
     public function delete(): void
     {
+        // 创始人外键删除联盟前，先结算仍存活的成员，避免保留已失效的产量快照。
+        foreach (\OGame\Models\Alliance::where('founder_user_id', $this->getId())->whereNotNull('alliance_class')->pluck('id') as $allianceId) {
+            app(AllianceService::class)->disbandAlliance($allianceId, $this->getId());
+        }
         // Include destroyed planets still awaiting purge so related rows are cleaned up.
         $planetIds = Planet::where('user_id', $this->getId())->pluck('id');
 
@@ -1084,9 +1088,17 @@ class PlayerService
      *
      * @return int
      */
+    public function getEffectiveCombatLevel(string $technology): int
+    {
+        $personal = app(CharacterClassService::class)->getAdditionalCombatResearchLevels($this->getUser());
+        $alliance = app(AllianceClassService::class)->is($this->getUser(), \OGame\Enums\AllianceClass::WARRIOR) ? 1 : 0;
+        return $this->getResearchLevel($technology) + $personal + $alliance;
+    }
+
     public function getEffectiveEspionageLevel(): int
     {
         $level = $this->getResearchLevel('espionage_technology');
+        $level += app(AllianceClassService::class)->is($this->getUser(), \OGame\Enums\AllianceClass::WARRIOR) ? 1 : 0;
 
         // Add Technocrat officer bonus (+2 espionage levels)
         if ($this->hasTechnocrat()) {

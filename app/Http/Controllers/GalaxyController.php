@@ -577,9 +577,8 @@ class GalaxyController extends OGameController
                     'highscoreTitle' => (string)$highscoreRank,
                     'infoPageLink' => route('alliance.index'),
                     'infoPageTitle' => __('t_ingame.galaxy.alliance_page'),
-                    // Alliance class not implemented yet
-                    'allianceClassName' => null,
-                    'allianceClassCss' => null,
+                    'allianceClassName' => $alliance->alliance_class ? \OGame\Enums\AllianceClass::from($alliance->alliance_class)->label() : null,
+                    'allianceClassCss' => $alliance->alliance_class ? \OGame\Enums\AllianceClass::from($alliance->alliance_class)->sprite() : null,
                     // Application link - show if alliance is open and player is not in an alliance
                     'applicationLink' => (!$this->playerService->getUser()->alliance_id && $alliance->is_open)
                         ? route('alliance.index', ['alliance_id' => $alliance->id])
@@ -803,7 +802,7 @@ class GalaxyController extends OGameController
         $can_system_phalanx = false;
         if ($planet->isMoon()) {
             $phalanx_level = $planet->getObjectLevel('sensor_phalanx');
-            $can_system_phalanx = $phalanx_level > 0;
+            $can_system_phalanx = $phalanx_level > 0 && app(\OGame\Services\AllianceClassService::class)->is($player->getUser(), \OGame\Enums\AllianceClass::RESEARCHER);
         }
 
         $usedFleetSlots = $player->getFleetSlotsInUse();
@@ -826,7 +825,7 @@ class GalaxyController extends OGameController
                 'canFly' => $usedFleetSlots < $maximumFleetSlots,
                 'canSendSystemDiscovery' => true,
                 'canSwitchGalaxy' => true,
-                'canSystemEspionage' => false,
+                'canSystemEspionage' => app(\OGame\Services\AllianceClassService::class)->is($player->getUser(), \OGame\Enums\AllianceClass::WARRIOR),
                 'canSystemPhalanx' => $can_system_phalanx,
                 'currentPlanetId' => $planet->getPlanetId(),
                 'deuteriumInDebris' => true,

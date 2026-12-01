@@ -416,7 +416,7 @@ class BotAllianceService
             $user = User::find($botUserId);
             if ($user !== null) {
                 $user->alliance_id = $alliance->id;
-                $user->save();
+                app(\OGame\Services\AllianceClassService::class)->saveMembership($user);
             }
         }
 

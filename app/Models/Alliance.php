@@ -140,6 +140,10 @@ class Alliance extends Model
     {
         return [
             'is_open' => 'boolean',
+            'alliance_class' => 'integer',
+            'class_selection_used' => 'boolean',
+            'class_changed_at' => 'datetime',
+            'class_revision' => 'integer',
         ];
     }
 }

@@ -58,6 +58,13 @@ class SpeedPropertyService extends ObjectPropertyService
             $breakdown['totalValue'] = $totalValue;
         }
 
+        if (in_array($this->parent_object->machine_name, ['small_cargo', 'large_cargo'], true)
+            && app(\OGame\Services\AllianceClassService::class)->is($player->getUser(), \OGame\Enums\AllianceClass::TRADER)) {
+            $allianceBonus = $effectiveBase * 0.10;
+            $totalValue += $allianceBonus;
+            $breakdown['bonuses'][] = ['type' => 'Alliance class bonus', 'value' => $allianceBonus, 'percentage' => 10];
+            $breakdown['totalValue'] = $totalValue;
+        }
         return new GameObjectPropertyDetails($effectiveBase, $bonusValue, $totalValue, $breakdown);
     }
 

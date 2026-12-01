@@ -510,6 +510,7 @@ class PlanetServiceFactory
         $planet->destroyed = 0;
         $planet->field_current = 0;
         $planet->planet_type = $planet_type->value;
+        $planet->alliance_class = app(\OGame\Services\AllianceClassService::class)->forUser($player->getUser())?->value;
         $planet->time_last_update = (int)Date::now()->timestamp;
 
         if ($planet_type === PlanetType::Moon) {
@@ -615,6 +616,9 @@ class PlanetServiceFactory
             }
         }
 
+        if (!$is_first_planet && $player && app(\OGame\Services\AllianceClassService::class)->is($player->getUser(), \OGame\Enums\AllianceClass::RESEARCHER)) {
+            $planetSizeMultiplier += 0.05;
+        }
         $planet->field_max = (int)($base_fields * $planetSizeMultiplier);
         $planet->diameter = (int) (36.14 * $planet->field_max + 5697.23);
 

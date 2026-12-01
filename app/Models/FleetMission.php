@@ -147,6 +147,7 @@ class FleetMission extends Model
     {
         return [
             'wreck_field_data' => 'array',
+            'speed_snapshot' => 'array',
             'retreat_after_defender_retreat' => 'boolean',
         ];
     }

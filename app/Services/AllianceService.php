@@ -109,7 +109,7 @@ class AllianceService
             // Update user's alliance_id and clear cooldown
             $user->alliance_id = $alliance->id;
             $user->alliance_left_at = null;
-            $user->save();
+            app(\OGame\Services\AllianceClassService::class)->saveMembership($user);
 
             DB::commit();
 
@@ -301,7 +301,7 @@ class AllianceService
             // Update user's alliance_id and clear cooldown
             $applicant->alliance_id = $application->alliance_id;
             $applicant->alliance_left_at = null;
-            $applicant->save();
+            app(\OGame\Services\AllianceClassService::class)->saveMembership($applicant);
 
             DB::commit();
         } catch (Exception $e) {
@@ -471,7 +471,7 @@ class AllianceService
 
             $user->alliance_id = $alliance->id;
             $user->alliance_left_at = null;
-            $user->save();
+            app(\OGame\Services\AllianceClassService::class)->saveMembership($user);
 
             // Pending invitations from other alliances are moot now
             AllianceInvitation::where('user_id', $userId)
@@ -685,7 +685,7 @@ class AllianceService
             // Update user's alliance_id
             $user = User::findOrFail($memberUserId);
             $user->alliance_id = null;
-            $user->save();
+            app(\OGame\Services\AllianceClassService::class)->saveMembership($user);
 
             DB::commit();
         } catch (Exception $e) {
@@ -727,7 +727,7 @@ class AllianceService
             // Update user's alliance_id and set cooldown
             $user->alliance_id = null;
             $user->alliance_left_at = now();
-            $user->save();
+            app(\OGame\Services\AllianceClassService::class)->saveMembership($user);
 
             DB::commit();
         } catch (Exception $e) {
@@ -1019,7 +1019,7 @@ class AllianceService
                 $user = User::find($allianceMember->user_id);
                 if ($user) {
                     $user->alliance_id = null;
-                    $user->save();
+                    app(\OGame\Services\AllianceClassService::class)->saveMembership($user);
                 }
             }
 

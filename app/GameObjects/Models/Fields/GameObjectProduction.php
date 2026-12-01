@@ -132,6 +132,7 @@ class GameObjectProduction
         $this->calculateEngineer($productionIndex);
         $this->calculateGeologist($productionIndex);
         $this->calculateCharacterClass($productionIndex);
+        $this->calculateAllianceClass($productionIndex);
         $this->calculateCrawlerProduction($productionIndex);
         $this->calculateCommandingStaff($productionIndex);
         $this->calculateItems($productionIndex);
@@ -326,6 +327,21 @@ class GameObjectProduction
      * @param ProductionIndex $productionIndex
      * @return void
      */
+    private function calculateAllianceClass(ProductionIndex $index): void
+    {
+        // 与天体余额处于同一行锁快照，避免并发换职后被旧事务重写产量。
+        if ($this->planetService->getAllianceClass() !== \OGame\Enums\AllianceClass::TRADER) {
+            return;
+        }
+        foreach (['metal', 'crystal', 'deuterium', 'energy'] as $resource) {
+            // 联盟不提高耗电或反应炉的重氢消耗，基础收入也不计入矿产加成。
+            if ($index->mine->{$resource}->get() > 0) {
+                $base = $index->mine->{$resource}->get() + $index->planet_slot->{$resource}->get();
+                $index->alliance_class->{$resource}->set(floor($base * 0.05));
+            }
+        }
+    }
+
     private function calculateCharacterClass(ProductionIndex $productionIndex): void
     {
         if (!$this->characterClassService) {
@@ -586,6 +602,7 @@ class GameObjectProduction
         $productionIndex->total->add($productionIndex->engineer);
         $productionIndex->total->add($productionIndex->geologist);
         $productionIndex->total->add($productionIndex->character_class);
+        $productionIndex->total->add($productionIndex->alliance_class);
         $productionIndex->total->add($productionIndex->crawler);
         $productionIndex->total->add($productionIndex->commanding_staff);
         $productionIndex->total->add($productionIndex->items);

@@ -202,6 +202,9 @@ Route::middleware(['auth', 'banned', 'globalgame', 'locale', 'firstlogin'])->gro
     Route::post('/merchant/scrap/bargain', [MerchantController::class, 'scrapBargain'])->name('merchant.scrap.bargain');
     Route::post('/merchant/scrap/execute', [MerchantController::class, 'scrapExecute'])->name('merchant.scrap.execute');
 
+    Route::get('/alliance/classes/state', [\OGame\Http\Controllers\AllianceClassController::class, 'state'])->name('alliance-class.state');
+    Route::post('/alliance/classes/operate', [\OGame\Http\Controllers\AllianceClassController::class, 'operate'])->name('alliance-class.operate');
+    Route::post('/ajax/galaxy/alliance-system', [\OGame\Http\Controllers\AllianceClassController::class, 'system'])->name('alliance-class.system');
     Route::get('/alliance', [AllianceController::class, 'index'])->name('alliance.index');
     Route::get('/alliance/apply/{alliance_id}', [AllianceController::class, 'showApplicationForm'])->name('alliance.application.form');
     Route::get('/alliance/info/{alliance_id}', [AllianceController::class, 'info'])->name('alliance.info');
