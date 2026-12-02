@@ -81,6 +81,7 @@ class GalaxyController extends OGameController
             : collect();
 
         return view('ingame.galaxy.index')->with([
+            'current_planet_id' => $planet->getPlanetId(),
             'current_galaxy' => $galaxy,
             'current_system' => $system,
             'preserve_galaxy_system' => $player->getUser()->preserve_galaxy_system ?? false,

@@ -1004,7 +1004,7 @@
     window.allianceSystemConfig = {
         url: @json(route('alliance-class.system')),
         token: @json(csrf_token()),
-        planetId: {{ $player->planets->current()->getPlanetId() }},
+        planetId: {{ $current_planet_id }},
         text: @json(trans('alliance_class'))
     };
     </script>
