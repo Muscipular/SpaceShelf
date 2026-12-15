@@ -31,7 +31,8 @@ import UnitInformation from './UnitInformation'
 import RapidfireInformation from './RapidfireInformation'
 import { usesLastField } from './building-state'
 import { parseResourceAmount } from './fleet-state'
-import { requiredCargo, saveStash, validCargo } from './resource-stash'
+import { requiredCargo, useResourceStash, validCargo, type StashItem } from './resource-stash'
+import StashList from './StashList'
 import TechnologyTree from './TechnologyTree'
 
 const languageNames: Record<string, string> = { en: 'English', it: 'Italiano', nl: 'Nederlands', fr: 'Français', 'zh-CN': '简体中文', 'zh-TW': '繁體中文' }
@@ -88,10 +89,12 @@ function ObjectDetail({ object, data, resources, disabled, pending, act, close, 
   const normalizeAmount = () => { if (amount !== null) setAmountText(String(amount)) }
   const all = requiredCargo(object.price)
   const missing = requiredCargo(object.price, resources)
-  function stash(mode: 'all' | 'missing') {
-    const saved = saveStash(data.userId, data.planet.id, {
-      title: object.title, level: object.target, mode, cargo: mode === 'all' ? all : missing,
-    })
+  const stash = useResourceStash(data.userId, object.unit ? undefined : data.planet.id)
+  const [mode, setMode] = useState<StashItem['mode']>('all')
+  const cargo = mode === 'all' ? all : missing
+  function saveResources(append: boolean) {
+    const item = { title: object.title, level: object.target, mode, cargo }
+    const saved = stash.save(append ? [...stash.items, item] : [item])
     if (saved) showToast(`${data.planet.name} · ${t('stashSaved')} · ${t(mode === 'all' ? 'stashAll' : 'stashMissing')}`)
     else showToast(t('stashFailed'), 'error')
   }
@@ -105,10 +108,20 @@ function ObjectDetail({ object, data, resources, disabled, pending, act, close, 
     <details className={s.descriptionDisclosure}><summary>{t('objectDescription')}</summary><p className={s.objectDescription}>{object.descriptionLong || object.description}</p></details>
     {object.unit && <p className={s.small}>{t('totalCost')}</p>}
     <Costs price={object.price} factor={object.unit ? amount ?? 0 : 1} available={{ ...resources, energy: object.energyAvailable ?? resources.energy }} />
-    {!object.unit && validCargo(all) && <div className={s.resourceStash}>
-      <span>{t('resourceStash')}</span>
-      <button type="button" disabled={pending} onClick={() => stash('all')}>{t('stashAll')}</button>
-      <button type="button" disabled={pending || !validCargo(missing)} onClick={() => stash('missing')}>{t('stashMissing')}</button>
+    {!object.unit && <div className={s.resourceStash}>
+      {validCargo(all) && <>
+        <div className={s.stashGroup} role="group" aria-label={t('resourceStash')}>
+          {(['all', 'missing'] as const).map(value => <label key={value} className={s.choice}>
+            <input type="radio" name="stashMode" checked={mode === value} disabled={pending || value === 'missing' && !validCargo(missing)} onChange={() => setMode(value)} />
+            <span>{t(value === 'all' ? 'stashAll' : 'stashMissing')}</span>
+          </label>)}
+        </div>
+        <div className={s.stashGroup}>
+          <button type="button" disabled={pending || !validCargo(cargo)} onClick={() => saveResources(true)}>{t('stashAdd')}</button>
+          <button type="button" disabled={pending || !validCargo(cargo)} onClick={() => saveResources(false)}>{t('stashReplace')}</button>
+        </div>
+      </>}
+      <StashList stash={stash} name={data.planet.name} disabled={pending} />
     </div>}
     <p className={s.small}>{t('duration')} · {duration(object.duration * (object.unit ? amount ?? 0 : 1))}</p>
     {object.unit && <>

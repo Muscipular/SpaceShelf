@@ -1,10 +1,10 @@
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { missingAmount } from './state'
 import type { Price } from './types'
 
 export const cargoKeys = ['metal', 'crystal', 'deuterium'] as const
 export type Cargo = Pick<Price, (typeof cargoKeys)[number]>
-type Stash = { title: string; level: number; mode: 'all' | 'missing'; cargo: Cargo }
+export type StashItem = { title: string; level: number; mode: 'all' | 'missing'; cargo: Cargo }
 
 export function requiredCargo(price: Price, available?: Record<string, number>): Cargo {
   const amount = (key: keyof Cargo) => available ? missingAmount(price[key], available[key]) : price[key]
@@ -19,15 +19,24 @@ function stashKey(user: number, planet: number) {
   return `nc-resource-stash:${user}:${planet}`
 }
 
-export function saveStash(user: number, planet: number, value: Stash | null): boolean {
+function totalCargo(items: StashItem[]): Cargo {
+  const total = { metal: 0, crystal: 0, deuterium: 0 }
+  for (const item of items) {
+    for (const key of cargoKeys) total[key] += item.cargo[key]
+  }
+  return total
+}
+
+function readItems(raw: string | null): StashItem[] {
+  if (!raw) return []
   try {
-    const key = stashKey(user, planet)
-    if (value === null) localStorage.removeItem(key)
-    else if (validCargo(value.cargo)) localStorage.setItem(key, JSON.stringify(value))
-    else return false
-    window.dispatchEvent(new Event('nc-stash-change'))
-    return true
-  } catch { return false }
+    const parsed = JSON.parse(raw)
+    // 兼容旧版单条暂存，下次编辑时统一写成清单。
+    const items: StashItem[] = Array.isArray(parsed) ? parsed : [parsed]
+    if (!items.every(item => item?.cargo && validCargo(item.cargo) && typeof item.title === 'string'
+      && Number.isSafeInteger(item.level) && (item.mode === 'all' || item.mode === 'missing'))) return []
+    return items
+  } catch { return [] }
 }
 
 function subscribe(notify: () => void) {
@@ -39,18 +48,26 @@ function subscribe(notify: () => void) {
   }
 }
 
-export function useResourceStash(user: number, planet?: number): Stash | null {
+export function useResourceStash(user: number, planet?: number) {
+  const key = planet === undefined ? null : stashKey(user, planet)
   const raw = useSyncExternalStore(subscribe, () => {
-    try { return planet === undefined ? null : localStorage.getItem(stashKey(user, planet)) }
+    try { return key ? localStorage.getItem(key) : null }
     catch { return null }
   })
-  if (!raw) return null
-  try {
-    const value: Stash = JSON.parse(raw)
-    if (!value?.cargo || !validCargo(value.cargo) || typeof value.title !== 'string' || !Number.isSafeInteger(value.level)
-      || (value.mode !== 'all' && value.mode !== 'missing')) return null
-    // 只允许三种资源进入派遣表单，忽略本地记录中的其他字段。
-    const { metal, crystal, deuterium } = value.cargo
-    return { title: value.title, level: value.level, mode: value.mode, cargo: { metal, crystal, deuterium } }
-  } catch { return null }
+  const items = useMemo(() => readItems(raw), [raw])
+  const total = useMemo(() => totalCargo(items), [items])
+  function save(next: StashItem[]) {
+    try {
+      // 其他标签页可能刚修改了清单，避免按过期的行号删除或覆盖。
+      if (!key || localStorage.getItem(key) !== raw) return false
+      if (!next.length) localStorage.removeItem(key)
+      else {
+        if (!next.every(item => validCargo(item.cargo)) || !validCargo(totalCargo(next))) return false
+        localStorage.setItem(key, JSON.stringify(next))
+      }
+      window.dispatchEvent(new Event('nc-stash-change'))
+      return true
+    } catch { return false }
+  }
+  return { items, total, save }
 }

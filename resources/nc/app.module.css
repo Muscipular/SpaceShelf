@@ -155,6 +155,13 @@
 .costs dd { margin: 2px 0 0; font-size: 12px; font-variant-numeric: tabular-nums; }
 .resourceStash { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 10px; }
 .resourceStash h3 { margin: 0; }
+.stashGroup { display: flex; flex-wrap: wrap; gap: 4px; }
+.stashRow { padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
+.stashHeading { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.stashHeading button { flex-shrink: 0; }
+.stashAmounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 2px 0 0; }
+.stashAmounts dt { color: var(--muted); }
+.stashAmounts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .requirements { padding: 12px 0; border-top: 1px solid var(--line); }
 .requirements > div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; padding: 4px 0; }
 .details { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px; }

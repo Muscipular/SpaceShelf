@@ -8,7 +8,8 @@ import { nextRefreshDelay } from './state'
 import { fleetEstimate, parseResourceAmount, type FleetConfig, type FleetInput, type FleetMovements, type FleetPreview, type FleetSlots, type FleetTarget, type Movement } from './fleet-state'
 import s from './app.module.css'
 import FleetTemplates, { TemplateChoices } from './FleetTemplates'
-import { cargoKeys as resources, saveStash, useResourceStash } from './resource-stash'
+import { cargoKeys as resources, useResourceStash, validCargo } from './resource-stash'
+import StashList from './StashList'
 
 const endpoint = '/nc/api/fleet/'
 const key = ['nc', boot.user?.id, 'fleet', boot.locale]
@@ -197,8 +198,9 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
   const [unknown, setUnknown] = useState(false)
   const [resourceDrafts, setResourceDrafts] = useState<Record<(typeof resources)[number], string>>({ metal: '0', crystal: '0', deuterium: '0' })
   const [loadedFor, setLoadedFor] = useState<number | null>(null)
-  const destinationId = config.destinations.find(item => item.id !== planet && item.type === input.type
-    && item.galaxy === input.galaxy && item.system === input.system && item.position === input.position)?.id
+  const destination = config.destinations.find(item => item.id !== planet && item.type === input.type
+    && item.galaxy === input.galaxy && item.system === input.system && item.position === input.position)
+  const destinationId = destination?.id
   const stash = useResourceStash(boot.user!.id, step === 1 ? destinationId : undefined)
   const sending = useRef(false)
   const revision = useRef(0)
@@ -258,16 +260,11 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
     setInput(previous => ({ ...previous, ...patch })); setConfirmed(null)
   }
   function loadCargo() {
-    if (!stash || destinationId === undefined) return
-    const { metal, crystal, deuterium } = stash.cargo
+    if (!validCargo(stash.total) || destinationId === undefined) return
+    const { metal, crystal, deuterium } = stash.total
     setLoadedFor(destinationId)
     setResourceDrafts({ metal: String(metal), crystal: String(crystal), deuterium: String(deuterium) })
     update({ metal, crystal, deuterium })
-  }
-  function clearStash() {
-    if (destinationId === undefined) return
-    if (saveStash(boot.user!.id, destinationId, null)) showToast(t('stashCleared'))
-    else showToast(t('stashFailed'), 'error')
   }
   // 暂存货物跟随目标天体。只手填的货物沿用原来的切换行为。
   const changedDestination = loadedFor !== null && loadedFor !== destinationId
@@ -328,10 +325,9 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
       {[5, 15].includes(input.mission) && <label className={s.field}>{t('fleetHoldHours')}<input type="number" min={input.mission === 15 ? 1 : 0} max={input.mission === 15 ? config.maxExpedition : config.maxHolding} value={input.hours} disabled={busy} onChange={e => update({ hours: Number(e.target.value) })} /></label>}
       <div className={s.resourceStash}>
         <h3>{t('fleetCargo')}</h3>
-        {stash && <>
-          <button type="button" disabled={busy} onClick={loadCargo}>{t('stashLoad')}</button>
-          <span className={s.muted}>{stash.title} {t('level')} {n(stash.level)} · {t(stash.mode === 'all' ? 'stashAll' : 'stashMissing')}</span>
-          <button type="button" className={s.quiet} disabled={busy} onClick={clearStash}>{t('stashClear')}</button>
+        {destination && <>
+          <button type="button" disabled={busy || !validCargo(stash.total)} onClick={loadCargo}>{t('stashLoad')}</button>
+          <StashList key={destination.id} stash={stash} name={destination.name} disabled={busy} />
         </>}
       </div>
       {resources.map(name => {
