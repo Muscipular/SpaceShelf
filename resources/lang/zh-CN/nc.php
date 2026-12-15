@@ -400,6 +400,7 @@ return [
     'fleetSpeed' => '航速',
     'fleetHoldHours' => '驻留小时',
     'resourceStash' => '暂存资源',
+    'stashLevels' => '暂存级数',
     'stashAll' => '全部资源',
     'stashMissing' => '缺少资源',
     'stashAdd' => '加入暂存',

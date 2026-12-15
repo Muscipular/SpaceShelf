@@ -33,7 +33,7 @@ export default function StashList({ stash, name, disabled }: {
         </div>
         {items.map((item, index) => <div className={s.stashRow} key={index}>
           <div className={s.stashHeading}>
-            <span><strong>{item.title} {t('level')} {n(item.level)}</strong> · {t(item.mode === 'all' ? 'stashAll' : 'stashMissing')}</span>
+            <span><strong>{item.title} {t('level')} {n(item.level)}{item.levels && item.levels > 1 && `–${n(item.level + item.levels - 1)}`}</strong> · {t(item.mode === 'all' ? 'stashAll' : 'stashMissing')}</span>
             <button type="button" className={s.quiet} disabled={disabled} onClick={() => remove(index)}>{t('stashRemove')}</button>
           </div>
           <Amounts cargo={item.cargo} />

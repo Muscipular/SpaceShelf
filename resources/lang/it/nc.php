@@ -400,6 +400,7 @@ return [
     'fleetSpeed' => 'Velocità',
     'fleetHoldHours' => 'Ore di sosta',
     'resourceStash' => 'Salva fabbisogno',
+    'stashLevels' => 'Livelli da salvare',
     'stashAll' => 'Tutte le risorse',
     'stashMissing' => 'Risorse mancanti',
     'stashAdd' => 'Aggiungi alla lista',

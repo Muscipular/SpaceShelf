@@ -400,6 +400,7 @@ return [
     'fleetSpeed' => 'Snelheid',
     'fleetHoldHours' => 'Verblijfsduur in uren',
     'resourceStash' => 'Benodigdheden opslaan',
+    'stashLevels' => 'Aantal niveaus',
     'stashAll' => 'Alle grondstoffen',
     'stashMissing' => 'Ontbrekende grondstoffen',
     'stashAdd' => 'Toevoegen',

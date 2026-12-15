@@ -31,7 +31,7 @@ import UnitInformation from './UnitInformation'
 import RapidfireInformation from './RapidfireInformation'
 import { usesLastField } from './building-state'
 import { parseResourceAmount } from './fleet-state'
-import { requiredCargo, useResourceStash, validCargo, type StashItem } from './resource-stash'
+import { cargoKeys, requiredCargo, stashLevels, useResourceStash, validCargo, type StashItem, type StashLevels } from './resource-stash'
 import StashList from './StashList'
 import TechnologyTree from './TechnologyTree'
 
@@ -87,13 +87,13 @@ function ObjectDetail({ object, data, resources, disabled, pending, act, close, 
   const valid = amount !== null && amount > 0 && amount <= object.maxAmount
     && Object.values(object.price).every(price => Number.isSafeInteger(price * amount))
   const normalizeAmount = () => { if (amount !== null) setAmountText(String(amount)) }
-  const all = requiredCargo(object.price)
-  const missing = requiredCargo(object.price, resources)
+  const [levels, setLevels] = useState<StashLevels>(1)
+  const { all, missing } = requiredCargo(object, levels, resources)
   const stash = useResourceStash(data.userId, object.unit ? undefined : data.planet.id)
   const [mode, setMode] = useState<StashItem['mode']>('all')
   const cargo = mode === 'all' ? all : missing
   function saveResources(append: boolean) {
-    const item = { title: object.title, level: object.target, mode, cargo }
+    const item = { title: object.title, level: object.target, levels, mode, cargo }
     const saved = stash.save(append ? [...stash.items, item] : [item])
     if (saved) showToast(`${data.planet.name} · ${t('stashSaved')} · ${t(mode === 'all' ? 'stashAll' : 'stashMissing')}`)
     else showToast(t('stashFailed'), 'error')
@@ -109,16 +109,27 @@ function ObjectDetail({ object, data, resources, disabled, pending, act, close, 
     {object.unit && <p className={s.small}>{t('totalCost')}</p>}
     <Costs price={object.price} factor={object.unit ? amount ?? 0 : 1} available={{ ...resources, energy: object.energyAvailable ?? resources.energy }} />
     {!object.unit && <div className={s.resourceStash}>
-      {validCargo(all) && <>
+      {validCargo(object.price) && <>
+        <div className={s.stashGroup} role="group" aria-label={t('stashLevels')}>
+          <span>{t('stashLevels')}</span>
+          {stashLevels.map(value => <label key={value} className={s.choice}>
+            <input type="radio" name="stashLevels" checked={levels === value} disabled={pending} onChange={() => setLevels(value)} />
+            <span>{value}</span>
+          </label>)}
+        </div>
         <div className={s.stashGroup} role="group" aria-label={t('resourceStash')}>
           {(['all', 'missing'] as const).map(value => <label key={value} className={s.choice}>
             <input type="radio" name="stashMode" checked={mode === value} disabled={pending || value === 'missing' && !validCargo(missing)} onChange={() => setMode(value)} />
             <span>{t(value === 'all' ? 'stashAll' : 'stashMissing')}</span>
           </label>)}
         </div>
+        {levels > 1 && <div className={s.stashPreview}>
+          <strong>{t('level')} {n(object.target)}–{n(object.target + levels - 1)}</strong>
+          {validCargo(all) ? cargoKeys.map(key => <span key={key}>{t(key)} {n(cargo[key])}</span>) : <span className={s.warning}>{t('resourceAmountInvalid')}</span>}
+        </div>}
         <div className={s.stashGroup}>
-          <button type="button" disabled={pending || !validCargo(cargo)} onClick={() => saveResources(true)}>{t('stashAdd')}</button>
-          <button type="button" disabled={pending || !validCargo(cargo)} onClick={() => saveResources(false)}>{t('stashReplace')}</button>
+          <button type="button" disabled={pending || !validCargo(all) || !validCargo(cargo)} onClick={() => saveResources(true)}>{t('stashAdd')}</button>
+          <button type="button" disabled={pending || !validCargo(all) || !validCargo(cargo)} onClick={() => saveResources(false)}>{t('stashReplace')}</button>
         </div>
       </>}
       <StashList stash={stash} name={data.planet.name} disabled={pending} />

@@ -400,6 +400,7 @@ return [
     'fleetSpeed' => 'Speed',
     'fleetHoldHours' => 'Holding hours',
     'resourceStash' => 'Save requirements',
+    'stashLevels' => 'Levels to save',
     'stashAll' => 'All resources',
     'stashMissing' => 'Missing resources',
     'stashAdd' => 'Add to list',

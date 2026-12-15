@@ -10,14 +10,15 @@ export interface AstrophysicsDefinition { colonyDivisor: number; expeditionExpon
 export interface EngineStage { id: number; level: number; baseSpeed: number | null }
 export interface EngineDefinition { base: EngineStage; upgrades: EngineStage[] }
 export interface Rapidfire { id: number; amount: number }
-export interface GameObject {
+export type ObjectPricing = Pick<ObjectDefinition, 'unit' | 'basePrice' | 'factor' | 'roundNearest100'>
+export interface GameObject extends ObjectPricing {
   rapidfire?: Rapidfire[]
   unitCategory?: 'combat' | 'civil' | 'defense' | 'missile' | null
   engine?: EngineDefinition | null
   astrophysics?: AstrophysicsDefinition | null
   plasma?: Record<'metal' | 'crystal' | 'deuterium', number> | null
   id: number; name: string; title: string; description: string; descriptionLong?: string | null
-  group: 'resources' | 'facilities' | 'research'; unit: boolean; level: number
+  group: 'resources' | 'facilities' | 'research'; level: number
   blockedReason?: string | null; energyAvailable?: number
   kind?: TechnologyKind; queuedAmount?: number; unitLimit?: number | null
   buildingInfo?: BuildingDefinition | null; consumesField?: boolean

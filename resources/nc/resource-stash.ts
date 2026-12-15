@@ -1,14 +1,24 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { missingAmount } from './state'
-import type { Price } from './types'
+import { missingAmount, objectPrice } from './state'
+import type { GameObject, Price } from './types'
 
 export const cargoKeys = ['metal', 'crystal', 'deuterium'] as const
 export type Cargo = Pick<Price, (typeof cargoKeys)[number]>
-export type StashItem = { title: string; level: number; mode: 'all' | 'missing'; cargo: Cargo }
+export const stashLevels = [1, 2, 3] as const
+export type StashLevels = (typeof stashLevels)[number]
+export type StashItem = { title: string; level: number; levels?: StashLevels; mode: 'all' | 'missing'; cargo: Cargo }
 
-export function requiredCargo(price: Price, available?: Record<string, number>): Cargo {
-  const amount = (key: keyof Cargo) => available ? missingAmount(price[key], available[key]) : price[key]
-  return { metal: amount('metal'), crystal: amount('crystal'), deuterium: amount('deuterium') }
+export function requiredCargo(object: GameObject, levels: StashLevels, available: Record<string, number>) {
+  // target 已跳过队列中的等级。逐级取整后再合计，整段升级只抵扣一次库存。
+  const { metal, crystal, deuterium } = object.price
+  const all = { metal, crystal, deuterium }
+  for (let offset = 1; offset < levels; offset++) {
+    const price = objectPrice(object, object.target + offset)
+    for (const key of cargoKeys) all[key] += price[key]
+  }
+  const missing = { ...all }
+  for (const key of cargoKeys) missing[key] = missingAmount(all[key], available[key])
+  return { all, missing }
 }
 
 export function validCargo(cargo: Cargo): boolean {
@@ -34,7 +44,8 @@ function readItems(raw: string | null): StashItem[] {
     // 兼容旧版单条暂存，下次编辑时统一写成清单。
     const items: StashItem[] = Array.isArray(parsed) ? parsed : [parsed]
     if (!items.every(item => item?.cargo && validCargo(item.cargo) && typeof item.title === 'string'
-      && Number.isSafeInteger(item.level) && (item.mode === 'all' || item.mode === 'missing'))) return []
+      && Number.isSafeInteger(item.level) && (item.levels === undefined || stashLevels.includes(item.levels))
+      && (item.mode === 'all' || item.mode === 'missing'))) return []
     return items
   } catch { return [] }
 }

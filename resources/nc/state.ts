@@ -1,4 +1,4 @@
-import type { CalculationContext, Catalog, CompactSnapshot, GameObject, ObjectDefinition, Price, Snapshot } from './types'
+import type { CalculationContext, Catalog, CompactSnapshot, GameObject, ObjectDefinition, ObjectPricing, Price, Snapshot } from './types'
 
 /** 本地数值仅用于显示；保留运输造成的超仓资源，避免校准时凭空丢失。 */
 export function resourceAmount(value: { amount: number; rate: number; capacity: number | null }, elapsed: number): number {
@@ -33,7 +33,7 @@ export function nextUnitSeconds(item: { amount: number | null; active: boolean; 
 const priceKeys = ['metal', 'crystal', 'deuterium', 'energy'] as const
 
 /** 取整顺序与 ObjectService 一致，百位取整只用于金属、水晶、重氢。 */
-export function objectPrice(definition: ObjectDefinition, level: number): Price {
+export function objectPrice(definition: ObjectPricing, level: number): Price {
   const result = {} as Price
   for (const key of priceKeys) {
     let value = definition.unit ? definition.basePrice[key]
