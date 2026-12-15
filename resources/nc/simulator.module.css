@@ -1,0 +1,46 @@
+.sim { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: 14px; }
+.output, .row > * { min-width: 0; }
+.bar, .group, .field { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.sim .bar .coords { width: 92px; }
+.reports { flex: 1 1 270px; max-width: 100%; }
+.source { color: var(--muted); margin-top: 6px; }
+.row { display: grid; align-items: center; grid-template-columns: minmax(86px, 1fr) repeat(2, minmax(0, 1.2fr)); gap: 8px; padding: 2px 0; }
+.row:first-child { padding-bottom: 5px; }
+.group { margin: 6px 0; padding: 5px 0; border-block: 1px solid var(--line); color: var(--accent); }
+.field input { flex: 1 1 48px; width: 100%; text-align: right; }
+.field small { color: var(--muted); min-width: 48px; }
+.sim .field input[aria-invalid=true] { border-color: #ef9385; }
+.sim .row :is(input:not([type=checkbox]), select), .sim .group button { min-height: 28px; padding: 3px 6px; }
+.resources, .odds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.resources label, .odds span { color: var(--muted); }
+.output .bar { margin: 8px 0; }
+.sim .bar button[aria-pressed=true] { color: var(--accent); background: #24362f; border-color: var(--accent); }
+.sim .run { min-width: 88px; flex-grow: 1; background: #264838; color: var(--accent); }
+.results .odds strong { display: block; font-size: 17px; }
+.ratio { display: flex; height: 5px; overflow: hidden; border-radius: 4px; }
+.ratio span { background: #81909b; }
+.ratio span:first-child { background: var(--accent); }
+.ratio span:last-child { background: #e6ac83; }
+.odds > div:first-child strong { color: var(--accent); }
+.odds > div:last-child strong { color: #e6ac83; }
+.scroll { overflow-x: auto; margin: 10px 0; }
+.scroll table { width: 100%; border-collapse: collapse; text-align: right; }
+.scroll :is(th, td) { padding: 5px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.scroll th:first-child { text-align: left; white-space: normal; min-width: 72px; }
+.scroll tbody th { font-weight: normal; }
+.scroll thead { color: var(--accent); }
+@media (max-width: 1040px) {
+  .layout { display: block; }
+}
+@media (max-width: 700px) {
+  .sim .row :is(input:not([type=checkbox]), select) { min-height: 36px; }
+  .row { gap: 4px; grid-template-columns: minmax(72px, 1fr) repeat(2, minmax(0, 1.3fr)); }
+  .field { gap: 2px; }
+  .field small { text-align: right; }
+  .bar .reports { flex-basis: 100%; }
+}
+@media (max-width: 380px) {
+  .row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row > :first-child { grid-column: 1 / -1; }
+}

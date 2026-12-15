@@ -26,5 +26,18 @@
     "file": "assets/outgame-10de045b.js",
     "src": "resources/js/outgame.js",
     "isEntry": true
+  },
+  "resources/nc/main.tsx": {
+    "file": "assets/main-CdzTBwlx.js",
+    "name": "main",
+    "src": "resources/nc/main.tsx",
+    "isEntry": true,
+    "css": [
+      "assets/main-D9JNE3An.css"
+    ],
+    "assets": [
+      "assets/battle-BhZzZHos.wasm",
+      "assets/simulator.worker-D_OQ_bpK.js"
+    ]
   }
 }

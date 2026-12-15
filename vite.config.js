@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import laravel from 'laravel-vite-plugin'
+import react from '@vitejs/plugin-react'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -117,10 +118,12 @@ function concatLegacyBundles(bundles, outDir = 'public/build') {
 
 export default defineConfig({
     plugins: [
+        react(),
         laravel({
             input: [
                 'resources/css/ingame.css',
                 'resources/css/outgame.css',
+                'resources/nc/main.tsx',
             ],
             refresh: [
                 'resources/js/**',
