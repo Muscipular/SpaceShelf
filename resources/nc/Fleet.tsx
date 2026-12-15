@@ -8,8 +8,8 @@ import { nextRefreshDelay } from './state'
 import { fleetEstimate, parseResourceAmount, type FleetConfig, type FleetInput, type FleetMovements, type FleetPreview, type FleetSlots, type FleetTarget, type Movement } from './fleet-state'
 import s from './app.module.css'
 import FleetTemplates, { TemplateChoices } from './FleetTemplates'
+import { cargoKeys as resources, saveStash, useResourceStash } from './resource-stash'
 
-const resources = ['metal', 'crystal', 'deuterium'] as const
 const endpoint = '/nc/api/fleet/'
 const key = ['nc', boot.user?.id, 'fleet', boot.locale]
 const polling = () => document.hidden ? false as const : 30000
@@ -196,6 +196,10 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
   const [confirmed, setConfirmed] = useState<{ input: FleetInput; quote: FleetPreview; title: string } | null>(null)
   const [unknown, setUnknown] = useState(false)
   const [resourceDrafts, setResourceDrafts] = useState<Record<(typeof resources)[number], string>>({ metal: '0', crystal: '0', deuterium: '0' })
+  const [loadedFor, setLoadedFor] = useState<number | null>(null)
+  const destinationId = config.destinations.find(item => item.id !== planet && item.type === input.type
+    && item.galaxy === input.galaxy && item.system === input.system && item.position === input.position)?.id
+  const stash = useResourceStash(boot.user!.id, step === 1 ? destinationId : undefined)
   const sending = useRef(false)
   const revision = useRef(0)
   const { toast, showToast, clearToast } = useToast()
@@ -235,6 +239,7 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
     mutationFn: (value: NonNullable<typeof confirmed>) => post<{ id: number }>('send', { ...value.input, token: value.quote.token }),
     onSuccess: async () => {
       showToast(t('fleetSent')); setConfirmed(null); setStep(0)
+      setLoadedFor(null)
       setInput(previous => ({ ...previous, ships: {}, metal: 0, crystal: 0, deuterium: 0, mission: 0, hours: 0 }))
       setResourceDrafts({ metal: '0', crystal: '0', deuterium: '0' })
       await changed()
@@ -252,6 +257,29 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
     revision.current++
     setInput(previous => ({ ...previous, ...patch })); setConfirmed(null)
   }
+  function loadCargo() {
+    if (!stash || destinationId === undefined) return
+    const { metal, crystal, deuterium } = stash.cargo
+    setLoadedFor(destinationId)
+    setResourceDrafts({ metal: String(metal), crystal: String(crystal), deuterium: String(deuterium) })
+    update({ metal, crystal, deuterium })
+  }
+  function clearStash() {
+    if (destinationId === undefined) return
+    if (saveStash(boot.user!.id, destinationId, null)) showToast(t('stashCleared'))
+    else showToast(t('stashFailed'), 'error')
+  }
+  // 暂存货物跟随目标天体。只手填的货物沿用原来的切换行为。
+  const changedDestination = loadedFor !== null && loadedFor !== destinationId
+  useEffect(() => {
+    if (!changedDestination || send.isPending || unknown) return
+    revision.current++
+    setConfirmed(null)
+    setStep(previous => Math.min(previous, 1))
+    setLoadedFor(null)
+    setResourceDrafts({ metal: '0', crystal: '0', deuterium: '0' })
+    setInput(previous => ({ ...previous, metal: 0, crystal: 0, deuterium: 0 }))
+  }, [changedDestination, send.isPending, unknown])
   useEffect(() => {
     if (config.speeds.includes(input.speed) || !config.speeds.length) return
     revision.current++
@@ -298,7 +326,14 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
       {target.data && !target.data.missions.some(item => item.available) && <p className={s.warning}>{target.data.missions.find(item => item.reason && item.reason !== t('unavailable'))?.reason ?? t('unavailable')}</p>}
       <Choices label={t('fleetSpeed')} value={input.speed} disabled={busy} compact options={config.speeds.map(speed => ({ value: speed, label: speed * 10 + '%' }))} onChange={speed => update({ speed })} />
       {[5, 15].includes(input.mission) && <label className={s.field}>{t('fleetHoldHours')}<input type="number" min={input.mission === 15 ? 1 : 0} max={input.mission === 15 ? config.maxExpedition : config.maxHolding} value={input.hours} disabled={busy} onChange={e => update({ hours: Number(e.target.value) })} /></label>}
-      <h3>{t('fleetCargo')}</h3>
+      <div className={s.resourceStash}>
+        <h3>{t('fleetCargo')}</h3>
+        {stash && <>
+          <button type="button" disabled={busy} onClick={loadCargo}>{t('stashLoad')}</button>
+          <span className={s.muted}>{stash.title} {t('level')} {n(stash.level)} · {t(stash.mode === 'all' ? 'stashAll' : 'stashMissing')}</span>
+          <button type="button" className={s.quiet} disabled={busy} onClick={clearStash}>{t('stashClear')}</button>
+        </>}
+      </div>
       {resources.map(name => {
         const parsed = parseResourceAmount(resourceDrafts[name])
         const excessive = parsed !== null && parsed > config.resources[name]

@@ -31,6 +31,7 @@ import UnitInformation from './UnitInformation'
 import RapidfireInformation from './RapidfireInformation'
 import { usesLastField } from './building-state'
 import { parseResourceAmount } from './fleet-state'
+import { requiredCargo, saveStash, validCargo } from './resource-stash'
 import TechnologyTree from './TechnologyTree'
 
 const languageNames: Record<string, string> = { en: 'English', it: 'Italiano', nl: 'Nederlands', fr: 'Français', 'zh-CN': '简体中文', 'zh-TW': '繁體中文' }
@@ -79,12 +80,21 @@ function Login() {
   </main>
 }
 
-function ObjectDetail({ object, data, resources, disabled, pending, act, close, openRequirement, openTree, back, notification }: { object: GameObject; data: Snapshot; resources: Record<string, number>; disabled: boolean; pending: boolean; act: (action: Action) => void; close: () => void; openRequirement: (requirement: GameObject['requirements'][number]) => void; openTree: (id: number) => void; back?: () => void; notification?: ReactNode }) {
+function ObjectDetail({ object, data, resources, disabled, pending, act, close, openRequirement, openTree, back, notification, showToast }: { object: GameObject; data: Snapshot; resources: Record<string, number>; disabled: boolean; pending: boolean; act: (action: Action) => void; close: () => void; openRequirement: (requirement: GameObject['requirements'][number]) => void; openTree: (id: number) => void; back?: () => void; notification?: ReactNode; showToast: ReturnType<typeof useToast>['showToast'] }) {
   const [amountText, setAmountText] = useState('1')
   const amount = parseResourceAmount(amountText)
   const valid = amount !== null && amount > 0 && amount <= object.maxAmount
     && Object.values(object.price).every(price => Number.isSafeInteger(price * amount))
   const normalizeAmount = () => { if (amount !== null) setAmountText(String(amount)) }
+  const all = requiredCargo(object.price)
+  const missing = requiredCargo(object.price, resources)
+  function stash(mode: 'all' | 'missing') {
+    const saved = saveStash(data.userId, data.planet.id, {
+      title: object.title, level: object.target, mode, cargo: mode === 'all' ? all : missing,
+    })
+    if (saved) showToast(`${data.planet.name} · ${t('stashSaved')} · ${t(mode === 'all' ? 'stashAll' : 'stashMissing')}`)
+    else showToast(t('stashFailed'), 'error')
+  }
   const hasLevels = !!(object.astrophysics || object.plasma || object.buildingInfo && data.buildingInformation)
   const comparisons = (mode: 'effects' | 'levels') => <>
     <ResearchComparison object={object} mode={mode} />
@@ -95,6 +105,11 @@ function ObjectDetail({ object, data, resources, disabled, pending, act, close, 
     <details className={s.descriptionDisclosure}><summary>{t('objectDescription')}</summary><p className={s.objectDescription}>{object.descriptionLong || object.description}</p></details>
     {object.unit && <p className={s.small}>{t('totalCost')}</p>}
     <Costs price={object.price} factor={object.unit ? amount ?? 0 : 1} available={{ ...resources, energy: object.energyAvailable ?? resources.energy }} />
+    {!object.unit && validCargo(all) && <div className={s.resourceStash}>
+      <span>{t('resourceStash')}</span>
+      <button type="button" disabled={pending} onClick={() => stash('all')}>{t('stashAll')}</button>
+      <button type="button" disabled={pending || !validCargo(missing)} onClick={() => stash('missing')}>{t('stashMissing')}</button>
+    </div>}
     <p className={s.small}>{t('duration')} · {duration(object.duration * (object.unit ? amount ?? 0 : 1))}</p>
     {object.unit && <>
       <p className={s.small}>{t('unitPrice')} · {Object.entries(object.price).filter(([, value]) => value > 0).map(([key, value]) => t(key) + ' ' + n(value)).join(' · ')}</p>
@@ -572,7 +587,7 @@ function Game() {
     </div>
     {!selected && !confirmation && !treeId && !dialog && toast}
     {dialog && data && <PlanetModal key={planet} data={data} now={now} disabled={disabled} dialog={dialog} close={() => setDialog(null)} complete={planetChanged} />}
-    {selected && data && !treeId && <ObjectDetail data={data} openRequirement={openRequirement} openTree={openTree} back={route.state?.ncDetailParent && route.state.ncDetailPlanet === planet ? () => navigate(-1) : undefined} resources={resources} notification={!confirmation ? toast : null} key={selected.id} object={selected} disabled={disabled} pending={writeCount > 0} act={act} close={() => setDetailId(null)} />}
+    {selected && data && !treeId && <ObjectDetail data={data} openRequirement={openRequirement} openTree={openTree} back={route.state?.ncDetailParent && route.state.ncDetailPlanet === planet ? () => navigate(-1) : undefined} resources={resources} notification={!confirmation ? toast : null} showToast={showToast} key={selected.id} object={selected} disabled={disabled} pending={writeCount > 0} act={act} close={() => setDetailId(null)} />}
     {treeId && data?.technology && <TechnologyTree planet={planet} buildingContext={data.buildingInformation} key={planet + ':' + treeId} objects={data.technology} selectedId={treeId}
       select={openTree} close={closeTree} original={legacy} busy={writeCount > 0} notification={toast}
       back={route.state?.ncTreeParent && route.state.ncTreePlanet === planet ? () => navigate(-1) : undefined}

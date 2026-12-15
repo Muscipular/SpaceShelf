@@ -114,6 +114,10 @@ export function liveResources(snapshot: Snapshot, now: number): Record<string, n
   return Object.fromEntries(Object.entries(snapshot.resources).map(([name, value]) => [name, resourceAmount(value, now - snapshot.serverTime)]))
 }
 
+export function missingAmount(required: number, available = 0): number {
+  return Math.max(0, Math.ceil(required - Math.ceil(available)))
+}
+
 export function canAfford(price: Price, resources: Record<string, number>): boolean {
   return priceKeys.every(key => price[key] <= 0 || price[key] <= Math.ceil(resources[key] ?? 0))
 }

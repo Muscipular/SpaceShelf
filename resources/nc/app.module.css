@@ -153,6 +153,8 @@
 .costs { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 10px 0; }
 .costs dt { font-size: 12px; color: var(--muted); }
 .costs dd { margin: 2px 0 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.resourceStash { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 10px; }
+.resourceStash h3 { margin: 0; }
 .requirements { padding: 12px 0; border-top: 1px solid var(--line); }
 .requirements > div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; padding: 4px 0; }
 .details { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px; }

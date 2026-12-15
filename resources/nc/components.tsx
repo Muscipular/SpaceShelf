@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { duration, formatNumber as n, t } from './api'
 import type { Price, QueueItem, QueueKind, Action } from './types'
-import { remainingUnits, nextUnitSeconds } from './state'
+import { missingAmount, remainingUnits, nextUnitSeconds } from './state'
 import s from './app.module.css'
 
 export function useToast() {
@@ -48,9 +48,12 @@ export function Modal({ title, onClose, children, busy = false, notification, cl
 }
 
 export function Costs({ price, factor = 1, available }: { price: Price; factor?: number; available?: Record<string, number> }) {
-  return <dl className={s.costs}>{Object.entries(price).filter(([, value]) => value > 0).map(([key, value]) =>
-    <div key={key}><dt>{t(key)}</dt><dd className={available && value * factor > Math.ceil(available[key] ?? 0) ? s.warning : ''}>{n(value * factor)}</dd>
-      {available && value * factor > Math.ceil(available[key] ?? 0) && <small className={s.warning}>{t('resourceMissing')} {n(Math.ceil(value * factor - Math.ceil(available[key] ?? 0)))}</small>}</div>)}</dl>
+  return <dl className={s.costs}>{Object.entries(price).filter(([, value]) => value > 0).map(([key, value]) => {
+    const required = value * factor
+    const missing = available ? missingAmount(required, available[key]) : 0
+    return <div key={key}><dt>{t(key)}</dt><dd className={missing > 0 ? s.warning : ''}>{n(required)}</dd>
+      {missing > 0 && <small className={s.warning}>{t('resourceMissing')} {n(missing)}</small>}</div>
+  })}</dl>
 }
 
 export function PendingLabel({ pending, label, busyLabel = 'submitting' }: { pending: boolean; label: string; busyLabel?: string }) {
