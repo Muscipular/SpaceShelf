@@ -15,7 +15,7 @@ export function requiredCargo(object: GameObject, plan: StashPlan, available: Re
   if ('quantity' in plan) {
     for (const key of cargoKeys) all[key] *= plan.quantity
   } else {
-    // 目标已跳过队列中的等级。逐级取整后再合计，整批需求只抵扣一次库存和产量。
+    // 目标已跳过队列中的等级。逐级取整后再合计，整批需求只计算一次缺口和余量。
     for (let offset = 1; offset < (plan.levels ?? 1); offset++) {
       const price = objectPrice(object, plan.level + offset)
       for (const key of cargoKeys) all[key] += price[key]
@@ -23,12 +23,10 @@ export function requiredCargo(object: GameObject, plan: StashPlan, available: Re
   }
   const missing = { ...all }
   for (const key of cargoKeys) {
-    const amount = available[key]
-    // 只抵扣接下来五分钟能实际入库的完整单位，满仓、超仓或负产量时不抵扣。
-    const { rate, capacity } = resources[key]
-    const space = capacity === null ? 0 : capacity - amount
-    const growth = Math.max(0, Math.floor(Math.min(space, rate * 5 * 60)))
-    missing[key] = Math.max(0, missingAmount(all[key], amount) - growth)
+    const deficit = missingAmount(all[key], available[key])
+    // 只给短缺的资源多运五分钟产量，余量不受目标仓库剩余空间限制。
+    const buffer = Math.ceil(Math.max(0, resources[key].rate) * 5 * 60)
+    missing[key] = deficit > 0 ? deficit + buffer : 0
   }
   return { all, missing }
 }
