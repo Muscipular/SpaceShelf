@@ -32,7 +32,7 @@ import RapidfireInformation from './RapidfireInformation'
 import { usesLastField } from './building-state'
 import { parseResourceAmount } from './fleet-state'
 import { cargoKeys, requiredCargo, stashLevels, useResourceStash, validCargo, type StashItem, type StashLevels } from './resource-stash'
-import StashList from './StashList'
+import StashList, { stashPlanLabel } from './StashList'
 import TechnologyTree from './TechnologyTree'
 
 const languageNames: Record<string, string> = { en: 'English', it: 'Italiano', nl: 'Nederlands', fr: 'Français', 'zh-CN': '简体中文', 'zh-TW': '繁體中文' }
@@ -84,16 +84,21 @@ function Login() {
 function ObjectDetail({ object, data, resources, disabled, pending, act, close, openRequirement, openTree, back, notification, showToast }: { object: GameObject; data: Snapshot; resources: Record<string, number>; disabled: boolean; pending: boolean; act: (action: Action) => void; close: () => void; openRequirement: (requirement: GameObject['requirements'][number]) => void; openTree: (id: number) => void; back?: () => void; notification?: ReactNode; showToast: ReturnType<typeof useToast>['showToast'] }) {
   const [amountText, setAmountText] = useState('1')
   const amount = parseResourceAmount(amountText)
-  const valid = amount !== null && amount > 0 && amount <= object.maxAmount
+  // 暂存可按计划数量备料，当前可生产数量只限制实际生产。
+  const validAmount = amount !== null && amount > 0
     && Object.values(object.price).every(price => Number.isSafeInteger(price * amount))
+  const valid = validAmount && amount <= object.maxAmount
   const normalizeAmount = () => { if (amount !== null) setAmountText(String(amount)) }
   const [levels, setLevels] = useState<StashLevels>(1)
-  const { all, missing } = requiredCargo(object, levels, resources, data.resources)
-  const stash = useResourceStash(data.userId, object.unit ? undefined : data.planet.id)
+  const plan = object.unit ? { quantity: amount ?? 0 } : { level: object.target, levels }
+  const { all, missing } = requiredCargo(object, plan, resources, data.resources)
+  const stash = useResourceStash(data.userId, data.planet.id)
   const [mode, setMode] = useState<StashItem['mode']>('all')
   const cargo = mode === 'all' ? all : missing
+  const canStash = !pending && (!object.unit || validAmount) && validCargo(all) && validCargo(cargo)
   function saveResources(append: boolean) {
-    const item = { id: crypto.randomUUID(), title: object.title, level: object.target, levels, mode, cargo }
+    if (!canStash) return
+    const item = { id: crypto.randomUUID(), title: object.title, ...plan, mode, cargo }
     const saved = stash.save(append ? [...stash.items, item] : [item])
     if (saved) showToast(`${data.planet.name} · ${t('stashSaved')} · ${t(mode === 'all' ? 'stashAll' : 'stashMissing')}`)
     else showToast(t('stashFailed'), 'error')
@@ -108,38 +113,38 @@ function ObjectDetail({ object, data, resources, disabled, pending, act, close, 
     <details className={s.descriptionDisclosure}><summary>{t('objectDescription')}</summary><p className={s.objectDescription}>{object.descriptionLong || object.description}</p></details>
     {object.unit && <p className={s.small}>{t('totalCost')}</p>}
     <Costs price={object.price} factor={object.unit ? amount ?? 0 : 1} available={{ ...resources, energy: object.energyAvailable ?? resources.energy }} />
-    {!object.unit && <div className={s.resourceStash}>
+    {object.unit && <>
+      <p className={s.small}>{t('unitPrice')} · {Object.entries(object.price).filter(([, value]) => value > 0).map(([key, value]) => t(key) + ' ' + n(value)).join(' · ')}</p>
+      <p className={s.small}>{t('unitTime')} · {duration(object.duration)} · {t('queued')} {n(object.queuedAmount ?? 0)}</p>
+      <label className={s.field}><span className={s.quantityLabel}><span>{t('quantity')}</span><small>{t('buildableAmount')} {n(object.maxAmount)}</small></span><span className={s.quantityRow}><input type="text" inputMode="text" value={amountText} disabled={pending} aria-invalid={!validAmount} onChange={e => setAmountText(e.target.value)} onBlur={normalizeAmount} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); normalizeAmount() } }} /><button type="button" disabled={object.maxAmount < 1 || pending} onClick={() => setAmountText(String(object.maxAmount))}>{t('fleetMax')}</button></span>{!validAmount && <small className={s.warning}>{t('resourceAmountInvalid')}</small>}</label>
+    </>}
+    <div className={s.resourceStash}>
       {validCargo(object.price) && <>
-        <div className={s.stashGroup} role="group" aria-label={t('stashLevels')}>
+        {!object.unit && <div className={s.stashGroup} role="group" aria-label={t('stashLevels')}>
           <span>{t('stashLevels')}</span>
           {stashLevels.map(value => <label key={value} className={s.choice}>
             <input type="radio" name="stashLevels" checked={levels === value} disabled={pending} onChange={() => setLevels(value)} />
             <span>{value}</span>
           </label>)}
-        </div>
+        </div>}
         <div className={s.stashGroup} role="group" aria-label={t('resourceStash')}>
           {(['all', 'missing'] as const).map(value => <label key={value} className={s.choice}>
             <input type="radio" name="stashMode" checked={mode === value} disabled={pending || value === 'missing' && !validCargo(missing)} onChange={() => setMode(value)} />
             <span>{t(value === 'all' ? 'stashAll' : 'stashMissing')}</span>
           </label>)}
         </div>
-        {(levels > 1 || mode === 'missing') && <div className={s.stashPreview}>
-          <strong>{t('level')} {n(object.target)}{levels > 1 && `–${n(object.target + levels - 1)}`}</strong>
+        {(!object.unit || validAmount) && (levels > 1 || mode === 'missing') && <div className={s.stashPreview}>
+          <strong>{stashPlanLabel(plan)}</strong>
           {validCargo(all) ? cargoKeys.map(key => <span key={key}>{t(key)} {n(cargo[key])}</span>) : <span className={s.warning}>{t('resourceAmountInvalid')}</span>}
         </div>}
         <div className={s.stashGroup}>
-          <button type="button" disabled={pending || !validCargo(all) || !validCargo(cargo)} onClick={() => saveResources(true)}>{t('stashAdd')}</button>
-          <button type="button" disabled={pending || !validCargo(all) || !validCargo(cargo)} onClick={() => saveResources(false)}>{t('stashReplace')}</button>
+          <button type="button" disabled={!canStash} onClick={() => saveResources(true)}>{t('stashAdd')}</button>
+          <button type="button" disabled={!canStash} onClick={() => saveResources(false)}>{t('stashReplace')}</button>
         </div>
       </>}
       <StashList stash={stash} name={data.planet.name} disabled={pending} />
-    </div>}
+    </div>
     <p className={s.small}>{t('duration')} · {duration(object.duration * (object.unit ? amount ?? 0 : 1))}</p>
-    {object.unit && <>
-      <p className={s.small}>{t('unitPrice')} · {Object.entries(object.price).filter(([, value]) => value > 0).map(([key, value]) => t(key) + ' ' + n(value)).join(' · ')}</p>
-      <p className={s.small}>{t('unitTime')} · {duration(object.duration)} · {t('queued')} {n(object.queuedAmount ?? 0)}</p>
-      <label className={s.field}><span className={s.quantityLabel}><span>{t('quantity')}</span><small>{t('buildableAmount')} {n(object.maxAmount)}</small></span><span className={s.quantityRow}><input type="text" inputMode="text" value={amountText} disabled={pending} aria-invalid={!valid} onChange={e => setAmountText(e.target.value)} onBlur={normalizeAmount} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); normalizeAmount() } }} /><button type="button" disabled={object.maxAmount < 1 || pending} onClick={() => setAmountText(String(object.maxAmount))}>{t('fleetMax')}</button></span>{amount === null && <small className={s.warning}>{t('resourceAmountInvalid')}</small>}</label>
-    </>}
     {usesLastField(object, data.fields) && <p className={s.warning}>{t('lastFieldWarning')}</p>}
     {object.reason && <p className={s.warning}>{t(object.reason)}</p>}
     <button className={s.primary} disabled={disabled || !!object.reason || (object.unit && !valid)} onClick={() => act({

@@ -6,15 +6,20 @@ export const cargoKeys = ['metal', 'crystal', 'deuterium'] as const
 export type Cargo = Pick<Price, (typeof cargoKeys)[number]>
 export const stashLevels = [1, 2, 3] as const
 export type StashLevels = (typeof stashLevels)[number]
-export type StashItem = { id?: string; title: string; level: number; levels?: StashLevels; mode: 'all' | 'missing'; cargo: Cargo }
+export type StashPlan = { level: number; levels?: StashLevels } | { quantity: number }
+export type StashItem = StashPlan & { id?: string; title: string; mode: 'all' | 'missing'; cargo: Cargo }
 
-export function requiredCargo(object: GameObject, levels: StashLevels, available: Record<string, number>, resources: Snapshot['resources']) {
-  // target 已跳过队列中的等级。逐级取整后再合计，整段升级只抵扣一次库存。
+export function requiredCargo(object: GameObject, plan: StashPlan, available: Record<string, number>, resources: Snapshot['resources']) {
   const { metal, crystal, deuterium } = object.price
   const all = { metal, crystal, deuterium }
-  for (let offset = 1; offset < levels; offset++) {
-    const price = objectPrice(object, object.target + offset)
-    for (const key of cargoKeys) all[key] += price[key]
+  if ('quantity' in plan) {
+    for (const key of cargoKeys) all[key] *= plan.quantity
+  } else {
+    // 目标已跳过队列中的等级。逐级取整后再合计，整批需求只抵扣一次库存和产量。
+    for (let offset = 1; offset < (plan.levels ?? 1); offset++) {
+      const price = objectPrice(object, plan.level + offset)
+      for (const key of cargoKeys) all[key] += price[key]
+    }
   }
   const missing = { ...all }
   for (const key of cargoKeys) {
@@ -51,7 +56,8 @@ function readItems(raw: string | null): StashItem[] {
     // 兼容旧版单条暂存，下次编辑时统一写成清单。
     const items: StashItem[] = Array.isArray(parsed) ? parsed : [parsed]
     if (!items.every(item => item?.cargo && validCargo(item.cargo) && typeof item.title === 'string'
-      && Number.isSafeInteger(item.level) && (item.levels === undefined || stashLevels.includes(item.levels))
+      && ('quantity' in item ? Number.isSafeInteger(item.quantity) && item.quantity > 0
+        : Number.isSafeInteger(item.level) && (item.levels === undefined || stashLevels.includes(item.levels)))
       && (item.mode === 'all' || item.mode === 'missing'))) return []
     return items
   } catch { return [] }

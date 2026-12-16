@@ -1,8 +1,14 @@
 import { useState } from 'react'
 import { formatNumber as n, t } from './api'
 import { Empty, Modal, useToast } from './components'
-import { cargoKeys, type Cargo, type useResourceStash } from './resource-stash'
+import { cargoKeys, type Cargo, type StashPlan, type useResourceStash } from './resource-stash'
 import s from './app.module.css'
+
+export function stashPlanLabel(plan: StashPlan) {
+  if ('quantity' in plan) return `${t('quantity')} ${n(plan.quantity)}`
+  const end = plan.levels && plan.levels > 1 ? `–${n(plan.level + plan.levels - 1)}` : ''
+  return `${t('level')} ${n(plan.level)}${end}`
+}
 
 function Amounts({ cargo }: { cargo: Cargo }) {
   return <dl className={s.stashAmounts}>{cargoKeys.map(key =>
@@ -33,7 +39,7 @@ export default function StashList({ stash, name, disabled }: {
         </div>
         {items.map((item, index) => <div className={s.stashRow} key={index}>
           <div className={s.stashHeading}>
-            <span><strong>{item.title} {t('level')} {n(item.level)}{item.levels && item.levels > 1 && `–${n(item.level + item.levels - 1)}`}</strong> · {t(item.mode === 'all' ? 'stashAll' : 'stashMissing')}</span>
+            <span><strong>{item.title} {stashPlanLabel(item)}</strong> · {t(item.mode === 'all' ? 'stashAll' : 'stashMissing')}</span>
             <button type="button" className={s.quiet} disabled={disabled} onClick={() => remove(index)}>{t('stashRemove')}</button>
           </div>
           <Amounts cargo={item.cargo} />
