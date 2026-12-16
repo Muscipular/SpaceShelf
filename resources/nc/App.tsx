@@ -88,12 +88,12 @@ function ObjectDetail({ object, data, resources, disabled, pending, act, close, 
     && Object.values(object.price).every(price => Number.isSafeInteger(price * amount))
   const normalizeAmount = () => { if (amount !== null) setAmountText(String(amount)) }
   const [levels, setLevels] = useState<StashLevels>(1)
-  const { all, missing } = requiredCargo(object, levels, resources)
+  const { all, missing } = requiredCargo(object, levels, resources, data.resources)
   const stash = useResourceStash(data.userId, object.unit ? undefined : data.planet.id)
   const [mode, setMode] = useState<StashItem['mode']>('all')
   const cargo = mode === 'all' ? all : missing
   function saveResources(append: boolean) {
-    const item = { title: object.title, level: object.target, levels, mode, cargo }
+    const item = { id: crypto.randomUUID(), title: object.title, level: object.target, levels, mode, cargo }
     const saved = stash.save(append ? [...stash.items, item] : [item])
     if (saved) showToast(`${data.planet.name} · ${t('stashSaved')} · ${t(mode === 'all' ? 'stashAll' : 'stashMissing')}`)
     else showToast(t('stashFailed'), 'error')
@@ -123,8 +123,8 @@ function ObjectDetail({ object, data, resources, disabled, pending, act, close, 
             <span>{t(value === 'all' ? 'stashAll' : 'stashMissing')}</span>
           </label>)}
         </div>
-        {levels > 1 && <div className={s.stashPreview}>
-          <strong>{t('level')} {n(object.target)}–{n(object.target + levels - 1)}</strong>
+        {(levels > 1 || mode === 'missing') && <div className={s.stashPreview}>
+          <strong>{t('level')} {n(object.target)}{levels > 1 && `–${n(object.target + levels - 1)}`}</strong>
           {validCargo(all) ? cargoKeys.map(key => <span key={key}>{t(key)} {n(cargo[key])}</span>) : <span className={s.warning}>{t('resourceAmountInvalid')}</span>}
         </div>}
         <div className={s.stashGroup}>

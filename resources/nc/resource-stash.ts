@@ -1,14 +1,14 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { missingAmount, objectPrice } from './state'
-import type { GameObject, Price } from './types'
+import type { GameObject, Price, Snapshot } from './types'
 
 export const cargoKeys = ['metal', 'crystal', 'deuterium'] as const
 export type Cargo = Pick<Price, (typeof cargoKeys)[number]>
 export const stashLevels = [1, 2, 3] as const
 export type StashLevels = (typeof stashLevels)[number]
-export type StashItem = { title: string; level: number; levels?: StashLevels; mode: 'all' | 'missing'; cargo: Cargo }
+export type StashItem = { id?: string; title: string; level: number; levels?: StashLevels; mode: 'all' | 'missing'; cargo: Cargo }
 
-export function requiredCargo(object: GameObject, levels: StashLevels, available: Record<string, number>) {
+export function requiredCargo(object: GameObject, levels: StashLevels, available: Record<string, number>, resources: Snapshot['resources']) {
   // target 已跳过队列中的等级。逐级取整后再合计，整段升级只抵扣一次库存。
   const { metal, crystal, deuterium } = object.price
   const all = { metal, crystal, deuterium }
@@ -17,7 +17,14 @@ export function requiredCargo(object: GameObject, levels: StashLevels, available
     for (const key of cargoKeys) all[key] += price[key]
   }
   const missing = { ...all }
-  for (const key of cargoKeys) missing[key] = missingAmount(all[key], available[key])
+  for (const key of cargoKeys) {
+    const amount = available[key]
+    // 只抵扣接下来五分钟能实际入库的完整单位，满仓、超仓或负产量时不抵扣。
+    const { rate, capacity } = resources[key]
+    const space = capacity === null ? 0 : capacity - amount
+    const growth = Math.max(0, Math.floor(Math.min(space, rate * 5 * 60)))
+    missing[key] = Math.max(0, missingAmount(all[key], amount) - growth)
+  }
   return { all, missing }
 }
 
@@ -67,10 +74,10 @@ export function useResourceStash(user: number, planet?: number) {
   })
   const items = useMemo(() => readItems(raw), [raw])
   const total = useMemo(() => totalCargo(items), [items])
-  function save(next: StashItem[]) {
+  function save(next: StashItem[], expected = raw) {
     try {
       // 其他标签页可能刚修改了清单，避免按过期的行号删除或覆盖。
-      if (!key || localStorage.getItem(key) !== raw) return false
+      if (!key || localStorage.getItem(key) !== expected) return false
       if (!next.length) localStorage.removeItem(key)
       else {
         if (!next.every(item => validCargo(item.cargo)) || !validCargo(totalCargo(next))) return false
@@ -80,5 +87,19 @@ export function useResourceStash(user: number, planet?: number) {
       return true
     } catch { return false }
   }
-  return { items, total, save }
+  // 加载时保留此闭包，派遣成功后只删除当时加载的记录。旧记录没有 id，按原内容识别。
+  function clearLoaded() {
+    if (!key || !items.length) return false
+    try {
+      const current = localStorage.getItem(key)
+      if (!current) return true
+      if (current === raw) return save([])
+      const identity = (item: StashItem) => item.id ?? JSON.stringify(item)
+      const loaded = new Set(items.map(identity))
+      const latest = readItems(current)
+      const remaining = latest.filter(item => !loaded.has(identity(item)))
+      return remaining.length === latest.length || save(remaining, current)
+    } catch { return false }
+  }
+  return { items, total, save, clearLoaded }
 }

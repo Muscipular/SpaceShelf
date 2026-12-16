@@ -194,10 +194,10 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
   const changedLink = route.search !== initialSearch
   const [step, setStep] = useState(0)
   const [input, setInput] = useState<FleetInput>({ planet_id: planet, ships: preset.value?.mission === 6 ? { 210: config.defaultProbes } : {}, galaxy: config.origin.galaxy, system: config.origin.system, position: config.origin.position, type: config.origin.type, mission: 0, speed: 10, hours: preset.value && [5, 15].includes(preset.value.mission) ? 1 : 0, metal: 0, crystal: 0, deuterium: 0, ...preset.value })
-  const [confirmed, setConfirmed] = useState<{ input: FleetInput; quote: FleetPreview; title: string } | null>(null)
+  const [confirmed, setConfirmed] = useState<{ input: FleetInput; quote: FleetPreview; title: string; clearLoaded?: () => boolean } | null>(null)
   const [unknown, setUnknown] = useState(false)
   const [resourceDrafts, setResourceDrafts] = useState<Record<(typeof resources)[number], string>>({ metal: '0', crystal: '0', deuterium: '0' })
-  const [loadedFor, setLoadedFor] = useState<number | null>(null)
+  const [loaded, setLoaded] = useState<{ destinationId: number; clearLoaded: () => boolean } | null>(null)
   const destination = config.destinations.find(item => item.id !== planet && item.type === input.type
     && item.galaxy === input.galaxy && item.system === input.system && item.position === input.position)
   const destinationId = destination?.id
@@ -232,16 +232,18 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
     mutationFn: async (draft: FleetInput) => ({ draft, version: revision.current, quote: await post<FleetPreview>('preview', draft) }),
     onSuccess: result => {
       if (result.version !== revision.current) return
-      setConfirmed({ input: result.draft, quote: result.quote, title: mission?.title ?? '' }); setStep(2)
+      setConfirmed({ input: result.draft, quote: result.quote, title: mission?.title ?? '', clearLoaded: loaded?.clearLoaded }); setStep(2)
     },
     onError: error => { showToast(error.message, 'error', error instanceof ApiError && error.status === 419) },
   })
   const send = useMutation({
     mutationKey: ['nc-write', boot.user!.id],
     mutationFn: (value: NonNullable<typeof confirmed>) => post<{ id: number }>('send', { ...value.input, token: value.quote.token }),
-    onSuccess: async () => {
-      showToast(t('fleetSent')); setConfirmed(null); setStep(0)
-      setLoadedFor(null)
+    onSuccess: async (_, sent) => {
+      if (sent.clearLoaded && !sent.clearLoaded()) showToast(`${t('fleetSent')} · ${t('stashFailed')}`, 'error')
+      else showToast(t('fleetSent'))
+      setConfirmed(null); setStep(0)
+      setLoaded(null)
       setInput(previous => ({ ...previous, ships: {}, metal: 0, crystal: 0, deuterium: 0, mission: 0, hours: 0 }))
       setResourceDrafts({ metal: '0', crystal: '0', deuterium: '0' })
       await changed()
@@ -262,18 +264,18 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
   function loadCargo() {
     if (!validCargo(stash.total) || destinationId === undefined) return
     const { metal, crystal, deuterium } = stash.total
-    setLoadedFor(destinationId)
+    setLoaded({ destinationId, clearLoaded: stash.clearLoaded })
     setResourceDrafts({ metal: String(metal), crystal: String(crystal), deuterium: String(deuterium) })
     update({ metal, crystal, deuterium })
   }
   // 暂存货物跟随目标天体。只手填的货物沿用原来的切换行为。
-  const changedDestination = loadedFor !== null && loadedFor !== destinationId
+  const changedDestination = loaded !== null && loaded.destinationId !== destinationId
   useEffect(() => {
     if (!changedDestination || send.isPending || unknown) return
     revision.current++
     setConfirmed(null)
     setStep(previous => Math.min(previous, 1))
-    setLoadedFor(null)
+    setLoaded(null)
     setResourceDrafts({ metal: '0', crystal: '0', deuterium: '0' })
     setInput(previous => ({ ...previous, metal: 0, crystal: 0, deuterium: 0 }))
   }, [changedDestination, send.isPending, unknown])
