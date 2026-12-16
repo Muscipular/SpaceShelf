@@ -3,6 +3,7 @@ import { missingAmount, objectPrice } from './state'
 import type { GameObject, Price, Snapshot } from './types'
 
 export const cargoKeys = ['metal', 'crystal', 'deuterium'] as const
+const bufferSeconds = 15 * 60
 export type Cargo = Pick<Price, (typeof cargoKeys)[number]>
 export const stashLevels = [1, 2, 3] as const
 export type StashLevels = (typeof stashLevels)[number]
@@ -24,8 +25,8 @@ export function requiredCargo(object: GameObject, plan: StashPlan, available: Re
   const missing = { ...all }
   for (const key of cargoKeys) {
     const deficit = missingAmount(all[key], available[key])
-    // 只给短缺的资源多运五分钟产量，余量不受目标仓库剩余空间限制。
-    const buffer = Math.ceil(Math.max(0, resources[key].rate) * 5 * 60)
+    // 只给短缺的资源预留产量，余量不受目标仓库剩余空间限制。
+    const buffer = Math.ceil(Math.max(0, resources[key].rate) * bufferSeconds)
     missing[key] = deficit > 0 ? deficit + buffer : 0
   }
   return { all, missing }
