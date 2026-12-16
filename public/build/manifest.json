@@ -28,12 +28,12 @@
     "isEntry": true
   },
   "resources/nc/main.tsx": {
-    "file": "assets/main-CxGN-McA.js",
+    "file": "assets/main-CBX3BFio.js",
     "name": "main",
     "src": "resources/nc/main.tsx",
     "isEntry": true,
     "css": [
-      "assets/main-9zcGt6zB.css"
+      "assets/main-BPh58NV2.css"
     ],
     "assets": [
       "assets/battle-BhZzZHos.wasm",

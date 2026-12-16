@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, boot, duration, formatNumber as n, request, t } from './api'
 import { Empty, Modal, useToast, Loading, PendingLabel } from './components'
 import { nextRefreshDelay } from './state'
-import { fleetEstimate, parseResourceAmount, type FleetConfig, type FleetInput, type FleetMovements, type FleetPreview, type FleetSlots, type FleetTarget, type Movement } from './fleet-state'
+import { fleetEstimate, parseResourceAmount, type Destination, type FleetConfig, type FleetInput, type FleetMovements, type FleetPreview, type FleetShip, type FleetSlots, type FleetTarget, type Movement } from './fleet-state'
 import s from './app.module.css'
 import FleetTemplates, { TemplateChoices } from './FleetTemplates'
 import { cargoKeys as resources, useResourceStash, validCargo } from './resource-stash'
@@ -183,6 +183,36 @@ function dispatchPreset(search: string, config: FleetConfig) {
   return { value: coordsValid && compatible ? value : null, invalid: !coordsValid || !compatible }
 }
 
+type ResourceStash = ReturnType<typeof useResourceStash>
+
+function StashTransport({ destination, ships, disabled, choose }: {
+  destination: Destination; ships: FleetShip[]; disabled: boolean
+  choose: (stash: ResourceStash, shipId: number, count: number) => void
+}) {
+  const stash = useResourceStash(boot.user!.id, destination.id)
+  const { metal, crystal, deuterium } = stash.total
+  const total = metal + crystal + deuterium
+  if (!validCargo(stash.total) || !Number.isSafeInteger(total)) return null
+  return <div className={s.stashTransport}>
+    <div className={s.grow}>
+      <strong>{destination.name} [{coords(destination)}] · {targetType(destination.type)}</strong>
+      <div className={s.templateContents}>{resources.map(key => <span key={key}>{t(key)} <strong>{n(stash.total[key])}</strong></span>)}</div>
+    </div>
+    <StashList stash={stash} name={destination.name} disabled={disabled} />
+    <div className={s.stashGroup}>
+      {ships.filter(ship => (ship.id === 202 || ship.id === 203) && ship.cargo > 0).map(ship => {
+        // 使用出发天体的实际单舰容量，燃料由独立油舱承担。
+        const count = Math.ceil(total / ship.cargo)
+        const shortage = count - ship.amount
+        return <button type="button" key={ship.id} disabled={disabled || shortage > 0} onClick={() => choose(stash, ship.id, count)}>
+          {ship.title} × {n(count)}
+          {shortage > 0 && <small className={s.warning}> · {t('resourceMissing')} {n(shortage)}</small>}
+        </button>
+      })}
+    </div>
+  </div>
+}
+
 function DispatchForm({ config, planet, now, disabled, changed }: { config: FleetConfig; planet: number; now: number; disabled: boolean; changed: () => Promise<void> }) {
   const moveAt = useContext(MoveDeadline)
   const navigate = useNavigate()
@@ -196,6 +226,7 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
   const [input, setInput] = useState<FleetInput>({ planet_id: planet, ships: preset.value?.mission === 6 ? { 210: config.defaultProbes } : {}, galaxy: config.origin.galaxy, system: config.origin.system, position: config.origin.position, type: config.origin.type, mission: 0, speed: 10, hours: preset.value && [5, 15].includes(preset.value.mission) ? 1 : 0, metal: 0, crystal: 0, deuterium: 0, ...preset.value })
   const [confirmed, setConfirmed] = useState<{ input: FleetInput; quote: FleetPreview; title: string; clearLoaded?: () => boolean } | null>(null)
   const [unknown, setUnknown] = useState(false)
+  const [shipDrafts, setShipDrafts] = useState<Record<number, string>>({})
   const [resourceDrafts, setResourceDrafts] = useState<Record<(typeof resources)[number], string>>({ metal: '0', crystal: '0', deuterium: '0' })
   const [loaded, setLoaded] = useState<{ destinationId: number; clearLoaded: () => boolean } | null>(null)
   const destination = config.destinations.find(item => item.id !== planet && item.type === input.type
@@ -205,7 +236,9 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
   const sending = useRef(false)
   const revision = useRef(0)
   const { toast, showToast, clearToast } = useToast()
-  const validShips = config.ships.some(ship => input.ships[ship.id] > 0) && Object.entries(input.ships).every(([id, amount]) => Number.isSafeInteger(amount) && amount >= 0 && amount <= (config.ships.find(ship => ship.id === Number(id))?.amount ?? 0))
+  const validShips = Object.values(shipDrafts).every(text => parseResourceAmount(text) !== null)
+    && config.ships.some(ship => input.ships[ship.id] > 0)
+    && Object.entries(input.ships).every(([id, amount]) => Number.isSafeInteger(amount) && amount >= 0 && amount <= (config.ships.find(ship => ship.id === Number(id))?.amount ?? 0))
   const validTarget = (['galaxy', 'system', 'position'] as const).every(key => Number.isSafeInteger(input[key]) && input[key] >= 1 && input[key] <= config.bounds[key])
   const targetSignature = JSON.stringify([input.galaxy, input.system, input.position, input.type, input.ships])
   const [settledTarget, setSettledTarget] = useState(targetSignature)
@@ -244,6 +277,7 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
       else showToast(t('fleetSent'))
       setConfirmed(null); setStep(0)
       setLoaded(null)
+      setShipDrafts({})
       setInput(previous => ({ ...previous, ships: {}, metal: 0, crystal: 0, deuterium: 0, mission: 0, hours: 0 }))
       setResourceDrafts({ metal: '0', crystal: '0', deuterium: '0' })
       await changed()
@@ -261,12 +295,27 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
     revision.current++
     setInput(previous => ({ ...previous, ...patch })); setConfirmed(null)
   }
-  function loadCargo() {
-    if (!validCargo(stash.total) || destinationId === undefined) return
-    const { metal, crystal, deuterium } = stash.total
-    setLoaded({ destinationId, clearLoaded: stash.clearLoaded })
+  function chooseShips(ships: FleetInput['ships']) {
+    setShipDrafts({})
+    update({ ships })
+  }
+  function editShip(id: number, text: string) {
+    setShipDrafts(previous => ({ ...previous, [id]: text }))
+    update({ ships: { ...input.ships, [id]: parseResourceAmount(text) ?? 0 } })
+  }
+  function loadCargo(source: ResourceStash, targetId: number, patch: Partial<FleetInput> = {}) {
+    if (!validCargo(source.total)) return
+    const { metal, crystal, deuterium } = source.total
+    setLoaded({ destinationId: targetId, clearLoaded: source.clearLoaded })
     setResourceDrafts({ metal: String(metal), crystal: String(crystal), deuterium: String(deuterium) })
-    update({ metal, crystal, deuterium })
+    update({ ...patch, metal, crystal, deuterium })
+  }
+  function chooseTransport(body: Destination, source: ResourceStash, shipId: number, count: number) {
+    const { galaxy, system, position, type } = body
+    setShipDrafts({})
+    loadCargo(source, body.id, { galaxy, system, position, type, ships: { [shipId]: count }, mission: 3, hours: 0 })
+    clearToast()
+    setStep(1)
   }
   // 暂存货物跟随目标天体。只手填的货物沿用原来的切换行为。
   const changedDestination = loaded !== null && loaded.destinationId !== destinationId
@@ -300,18 +349,38 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
     <ol className={s.fleetSteps}>{['fleetSelectShips', 'fleetTargetCargo', 'confirm'].map((label, index) => <li className={index === step ? s.activeStep : ''} key={label}>{index + 1}. {t(label)}</li>)}</ol>
     {step === 0 && <section className={s.panel}>
       <h2>{t('fleetSelectShips')}</h2>
-      <TemplateChoices planet={planet} disabled={busy || blocked} choose={ships => update({ ships })} />
-      {config.ships.filter(ship => ship.amount > 0 || input.ships[ship.id] > 0).map(ship => <label className={s.fleetShipRow} key={ship.id}>
-        <span>{ship.title}<small className={s.small}>{t('available')} {n(ship.amount)}</small>{input.ships[ship.id] > ship.amount && <small className={s.warning}>{t('resourceMissing')} {n(input.ships[ship.id] - ship.amount)}</small>}</span>
-        <input type="number" min="0" max={ship.amount} value={input.ships[ship.id] ?? 0} disabled={busy} onChange={e => update({ ships: { ...input.ships, [ship.id]: Number(e.target.value) } })} />
-        <button type="button" className={s.quiet} disabled={busy} onClick={() => update({ ships: { ...input.ships, [ship.id]: ship.amount } })}>{t('fleetMax')}</button>
-      </label>)}
+      <div className={s.stashTransports}>
+        <h3>{t('stashList')}</h3>
+        {config.destinations.filter(body => body.id !== planet).map(body =>
+          <StashTransport key={body.id} destination={body} ships={config.ships} disabled={busy || blocked}
+            choose={(source, shipId, count) => chooseTransport(body, source, shipId, count)} />)}
+      </div>
+      <TemplateChoices planet={planet} disabled={busy || blocked} choose={chooseShips} />
+      {config.ships.filter(ship => ship.amount > 0 || input.ships[ship.id] > 0 || shipDrafts[ship.id] !== undefined).map(ship => {
+        const text = shipDrafts[ship.id] ?? String(input.ships[ship.id] ?? 0)
+        const parsed = parseResourceAmount(text)
+        const normalize = () => {
+          if (parsed !== null) setShipDrafts(previous => ({ ...previous, [ship.id]: String(parsed) }))
+        }
+        return <div className={s.fleetShipRow} key={ship.id}>
+          <span>{ship.title}<small className={s.small}>{t('available')} {n(ship.amount)}</small>
+            {parsed === null ? <small className={s.warning}>{t('resourceAmountInvalid')}</small>
+              : parsed > ship.amount ? <small className={s.warning}>{t('resourceMissing')} {n(parsed - ship.amount)}</small>
+                : /[kmbg万亿]/i.test(text) && <small className={s.small}>= {n(parsed)}</small>}
+          </span>
+          <input type="text" inputMode="text" aria-label={ship.title} autoComplete="off" autoCapitalize="none" spellCheck={false}
+            maxLength={64} placeholder="1.5k / 2m" value={text} disabled={busy} aria-invalid={parsed === null || parsed > ship.amount}
+            onChange={e => editShip(ship.id, e.target.value)} onBlur={normalize}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); normalize() } }} />
+          <button type="button" className={s.quiet} disabled={busy} onClick={() => editShip(ship.id, String(ship.amount))}>{t('fleetMax')}</button>
+        </div>
+      })}
       {!config.ships.some(ship => ship.amount > 0) && <Empty>{t('noShips')}</Empty>}
-      <div className={s.buttonRow}><button onClick={() => update({ ships: {} })}>{t('fleetClear')}</button><button className={s.primary} disabled={!validShips || blocked} onClick={() => { clearToast(); setStep(1) }}>{t('fleetNext')}</button></div>
+      <div className={s.buttonRow}><button onClick={() => chooseShips({})}>{t('fleetClear')}</button><button className={s.primary} disabled={!validShips || blocked || busy} onClick={() => { clearToast(); setStep(1) }}>{t('fleetNext')}</button></div>
     </section>}
     {step === 1 && <section className={s.panel}>
       <h2>{t('fleetTargetCargo')}</h2>
-      <label className={s.field}>{t('fleetOwnTarget')}<select value="" disabled={busy} onChange={e => {
+      <label className={s.field}>{t('fleetOwnTarget')}<select value={destinationId ?? ''} disabled={busy} onChange={e => {
         const destination = config.destinations.find(item => item.id === Number(e.target.value))
         if (destination) update({ galaxy: destination.galaxy, system: destination.system, position: destination.position, type: destination.type, mission: 0, hours: 0 })
       }}><option value="">{t('selectTarget')}</option>{config.destinations.filter(item => item.id !== planet).map(item => <option value={item.id} key={item.id}>{item.name} [{coords(item)}] · {targetType(item.type)}</option>)}</select></label>
@@ -328,7 +397,7 @@ function DispatchForm({ config, planet, now, disabled, changed }: { config: Flee
       <div className={s.resourceStash}>
         <h3>{t('fleetCargo')}</h3>
         {destination && <>
-          <button type="button" disabled={busy || !validCargo(stash.total)} onClick={loadCargo}>{t('stashLoad')}</button>
+          <button type="button" disabled={busy || !validCargo(stash.total)} onClick={() => loadCargo(stash, destination.id)}>{t('stashLoad')}</button>
           <StashList key={destination.id} stash={stash} name={destination.name} disabled={busy} />
         </>}
       </div>
