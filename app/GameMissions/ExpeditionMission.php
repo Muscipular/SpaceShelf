@@ -348,53 +348,25 @@ class ExpeditionMission extends GameMission
         $player = $this->playerServiceFactory->make($mission->user_id, true);
         $resourcesFound = new Resources(0, 0, 0, 0);
 
-        // Get max cargo capacity of the fleet.
         $units = $this->fleetMissionService->getFleetUnits(mission: $mission);
-        $totalCargoCapacity = $units->getTotalCargoCapacity($player);
-
-        // Subtract resources already in cargo from parent mission
         $resourcesInCargo = $mission->metal + $mission->crystal + $mission->deuterium;
-        $maxCargoCapacity = $totalCargoCapacity - $resourcesInCargo;
+        $freeCargo = max(0, (int)floor($units->getTotalCargoCapacity($player) - $resourcesInCargo));
 
-        // Determine find variant (normal/rare/exceptional) and apply its reward multiplier.
-        $variantData = $this->selectExpeditionFindVariant();
-        $variant = $variantData['variant'];
-
-        // Determine the max resource find and scale by the variant multiplier.
-        $maxResourceFind = (int)($this->determineMaxResourceFind($mission) * $variantData['multiplier']);
-
-        // Determine the resource type: metal, crystal or deuterium.
-        $cargoCapacityConstrainedAmount = 0;
-        $resource_type_int = random_int(0, 2);
-        switch ($resource_type_int) {
-            case 0:
-                $resource_type = ResourceType::Metal;
-
-                $cargoCapacityConstrainedAmount = min($maxCargoCapacity, $maxResourceFind);
-                $resourcesFound->metal->set($cargoCapacityConstrainedAmount);
-                break;
-            case 1:
-                $resource_type = ResourceType::Crystal;
-
-                $adjustedMaxResourceFind = $maxResourceFind * (2 / 3);
-                $cargoCapacityConstrainedAmount = min($maxCargoCapacity, $adjustedMaxResourceFind);
-                $resourcesFound->crystal->set($cargoCapacityConstrainedAmount);
-                break;
-            case 2:
-                $resource_type = ResourceType::Deuterium;
-
-                $adjustedMaxResourceFind = $maxResourceFind * (1 / 3);
-                $cargoCapacityConstrainedAmount = min($maxCargoCapacity, $adjustedMaxResourceFind);
-                $resourcesFound->deuterium->set($cargoCapacityConstrainedAmount);
-                break;
-        }
+        $variant = $this->selectFindTier();
+        $resourceType = [ResourceType::Metal, ResourceType::Crystal, ResourceType::Deuterium][random_int(0, 2)];
+        $amount = min($freeCargo, $this->rollResourceFind($units, $player, $variant, $resourceType));
+        $resourcesFound->{$resourceType->value}->set($amount);
 
         // Send a message to the player with the resources found outcome.
         // The message tier matches the rolled variant even when the cargo capacity caps the
         // payout: as in the original game, the message describes the size of the discovery,
         // not the amount the fleet was able to carry home.
         $message_variation_id = ExpeditionGainResources::getRandomMessageVariationIdForVariant($variant);
-        $this->messageService->sendSystemMessageToPlayer($player, ExpeditionGainResources::class, ['message_variation_id' => $message_variation_id, 'resource_type' => $resource_type->value, 'resource_amount' => $cargoCapacityConstrainedAmount]);
+        $this->messageService->sendSystemMessageToPlayer($player, ExpeditionGainResources::class, [
+            'message_variation_id' => $message_variation_id,
+            'resource_type' => $resourceType->value,
+            'resource_amount' => $amount,
+        ]);
 
         return $resourcesFound;
     }
@@ -935,10 +907,13 @@ class ExpeditionMission extends GameMission
         return $report->id;
     }
 
+    protected function selectFindTier(): string
+    {
+        return (string)AppUtil::selectWeightedRandom(['normal' => 89, 'rare' => 10, 'exceptional' => 1]);
+    }
+
     /**
-     * Select a random find variant (normal, rare, or exceptional) using weighted probabilities.
-     * Normal: 89%, Rare: 10%, Exceptional: 1%.
-     *
+     * Ship and dark matter finds only.
      * Returns the selected variant name and a corresponding reward multiplier:
      * - normal: 1x
      * - rare: 2–3x (random)
@@ -948,7 +923,7 @@ class ExpeditionMission extends GameMission
      */
     protected function selectExpeditionFindVariant(): array
     {
-        $selectedVariant = AppUtil::selectWeightedRandom(['normal' => 89, 'rare' => 10, 'exceptional' => 1]);
+        $selectedVariant = $this->selectFindTier();
 
         $multiplier = match($selectedVariant) {
             'rare' => random_int(2, 3),
@@ -956,7 +931,7 @@ class ExpeditionMission extends GameMission
             default => 1,
         };
 
-        return ['variant' => (string)$selectedVariant, 'multiplier' => $multiplier];
+        return ['variant' => $selectedVariant, 'multiplier' => $multiplier];
     }
 
     /**
@@ -1031,13 +1006,8 @@ class ExpeditionMission extends GameMission
         return ExpeditionOutcomeType::Failed;
     }
 
-    /**
-     * Get the base max find amount based on the rank 1 highscore points.
-     * Returns a random value between 10% and 100% of the max for variance.
-     *
-     * @return int
-     */
-    protected function getBaseMaxFindFromHighscore(): int
+    /** 榜首积分决定的基础金属上限，尚未计入职业和探路者加成。 */
+    protected function getHighscoreFindCap(): int
     {
         // Max resources found is according to these params:
         // Number 1 player highscore "general" points determines the max resources found:
@@ -1073,55 +1043,51 @@ class ExpeditionMission extends GameMission
             $max = 5000000;
         }
 
-        // Set min to at least 10% of the max.
-        $min = max(1, (int)floor($max * 0.1));
+        return $max;
+    }
 
-        // Pick a random amount between min and max.
+    /** 飞船发现沿用原有的随机预算。 */
+    protected function getBaseMaxFindFromHighscore(): int
+    {
+        $max = $this->getHighscoreFindCap();
+        $min = max(1, (int)floor($max * 0.1));
         return random_int($min, $max);
     }
 
-    /**
-     * Get the max resource find based on the rank 1 highscore points.
-     *
-     * @param FleetMission $mission
-     * @return int
-     */
-    private function determineMaxResourceFind(FleetMission $mission): int
+    private function rollResourceFind(UnitCollection $units, PlayerService $player, string $variant, ResourceType $type): int
     {
-        $resourceAmount = $this->getBaseMaxFindFromHighscore();
-
-        // Apply Discoverer class expedition resource multiplier (economy speed * 1.5 for Discoverer, 1.0 for others)
-        // Crystal is 2/3 of the metal find.
-        // Deuterium is 1/3 of the metal find.
-        $player = $this->playerServiceFactory->make($mission->user_id, true);
-        $characterClassService = app(CharacterClassService::class);
-        $economySpeed = $this->settings->economySpeed();
-        $expeditionMultiplier = $characterClassService->getExpeditionResourceMultiplier($player->getUser(), $economySpeed);
-        $resourceAmount = (int)($resourceAmount * $expeditionMultiplier);
-
-        // If the fleet contains a Pathfinder, double the max resource find
-        $fleetUnits = $this->fleetMissionService->getFleetUnits(mission: $mission);
-        $objectService = app(ObjectService::class);
-        try {
-            $hasPathfinder = $fleetUnits->hasUnit($objectService->getShipObjectByMachineName('pathfinder'));
-            if ($hasPathfinder) {
-                $resourceAmount = $resourceAmount * 2;
+        // 每 200 点基础结构值折算 1 点远征积分，不计装甲技术。
+        $integrity = 0;
+        $hasPathfinder = false;
+        foreach ($units->units as $entry) {
+            $integrity += $entry->unitObject->properties->structural_integrity->rawValue * $entry->amount;
+            if ($entry->unitObject->machine_name === 'pathfinder' && $entry->amount > 0) {
+                $hasPathfinder = true;
             }
-        } catch (Exception $e) {
-            // Pathfinder not found in object service, skip bonus
         }
+        $points = intdiv(min($integrity, $this->getHighscoreFindCap()), 200);
+        $classMultiplier = app(CharacterClassService::class)->getExpeditionResourceMultiplier(
+            $player->getUser(), $this->settings->economySpeed()
+        );
+        $base = $points * 200 * $classMultiplier * ($hasPathfinder ? 2 : 1)
+            * $this->settings->expeditionRewardMultiplierResources();
 
-        // Apply resource rewards multiplier
-        $settingsService = app(SettingsService::class);
-        $resourceMultiplier = $settingsService->expeditionRewardMultiplierResources();
-        $resourceAmount = $resourceAmount * $resourceMultiplier;
+        // 资源只在选中的档内随机，不再叠加飞船和暗物质的稀有倍率。
+        [$lower, $upper] = match ($variant) {
+            'normal' => [5, 25],
+            'rare' => [25, 50],
+            'exceptional' => [50, 100],
+        };
+        $divisor = match ($type) {
+            ResourceType::Metal => 1,
+            ResourceType::Crystal => 2,
+            ResourceType::Deuterium => 3,
+        };
+        $level = $player->getResearchLevel('astrophysics');
+        $min = (int)ceil($base * $lower * (100 + 3 * $level) / (10000 * $divisor));
+        $max = max(0, (int)floor($base * $upper * (100 + $level) / (10000 * $divisor)));
 
-        // SpaceShelf balance tweak: astrophysics research boosts resource finds
-        // by 10% of the base amount per research level.
-        $astroMultiplier = 1 + (0.1 * $player->getResearchLevel('astrophysics'));
-        $resourceAmount = $resourceAmount * $astroMultiplier;
-
-        return (int)$resourceAmount;
+        return random_int(min($min, $max), $max);
     }
 
     /**

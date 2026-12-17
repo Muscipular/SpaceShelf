@@ -486,13 +486,9 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
         // Delete the highscore record to not interfere with other tests.
         $highscore->delete();
 
-        // Get the return trip mission for the original mission
-        // and assert that at least one resource type is >= 500000 (adjusted for crystal and deut ratio)
+        // 榜首一亿分时，基础金属封顶 500 万。一级天体物理学将全档范围调整到 5.15%～101%。
         $returnTripMission = $fleetMissionService->getFleetMissionByParentId($originalMission->id, false);
-        $this->assertTrue(
-            $returnTripMission->metal >= 500000 || $returnTripMission->crystal >= 333000 || $returnTripMission->deuterium >= 166000,
-            'At least one of metal, crystal, or deuterium should be >= 500000 with 100M player points'
-        );
+        $this->assertResourceFindRange($returnTripMission, 257500, 5050000);
 
         // Assert that the expedition message contains the correct information.
         $this->assertMessageReceivedAndContains('fleets', 'expeditions', [
@@ -502,7 +498,7 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
     }
 
     /**
-     * Send an expedition mission with 4 large cargos and high player points expecting exactly 100k resources.
+     * 4 艘大型运输舰的结构值限制奖励，即使榜首已达到最高档。
      *
      * @return void
      */
@@ -545,15 +541,9 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
         // Delete the highscore record to not interfere with other tests.
         $highscore->delete();
 
-        // Get the return trip mission for the original mission
-        // and assert that total resources is exactly 100k (limited by cargo capacity)
+        // 240 点远征积分对应 48,000 基础金属。
         $returnTripMission = $fleetMissionService->getFleetMissionByParentId($originalMission->id, false);
-        $totalResources = $returnTripMission->metal + $returnTripMission->crystal + $returnTripMission->deuterium;
-        $this->assertEquals(
-            100000,
-            $totalResources,
-            'Total resources should be exactly 100k when sending 4 large cargos (cargo capacity limit)'
-        );
+        $this->assertResourceFindRange($returnTripMission, 2472, 48480);
     }
 
     /**
@@ -588,8 +578,7 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
             $this->fail('No active fleet mission found.');
         }
 
-        // Pin variant to normal (1x multiplier) so the assertion tests the base highscore cap,
-        // not the tier multiplier.
+        // 固定普通档，验证榜首低分时的基础上限。
         $this->bindForcedExpeditionFindVariant('normal', 1);
 
         // Wait for the mission to complete.
@@ -605,12 +594,7 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
         // Get the return trip mission for the original mission
         // and assert that total resources is less than 100k (limited by low player points)
         $returnTripMission = $fleetMissionService->getFleetMissionByParentId($originalMission->id, false);
-        $totalResources = $returnTripMission->metal + $returnTripMission->crystal + $returnTripMission->deuterium;
-        $this->assertLessThan(
-            100000,
-            $totalResources,
-            'Total resources should be less than 100k with only 1 player point'
-        );
+        $this->assertResourceFindRange($returnTripMission, 2060, 10100);
     }
 
     /**
@@ -776,6 +760,20 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
         $this->sendMissionToPosition16($unitCollection, new Resources(1, 1, 0, 0), $assertStatus);
     }
 
+    private function assertResourceFindRange(\OGame\Models\FleetMission $return, int $minMetal, int $maxMetal): void
+    {
+        // 这些任务出发时各带 1 金属和 1 水晶，只有一种资源应当增加。
+        $gains = [$return->metal - 1, $return->crystal - 1, $return->deuterium];
+        $this->assertCount(1, array_filter($gains));
+        foreach ($gains as $index => $amount) {
+            if ($amount > 0) {
+                $this->assertGreaterThanOrEqual(ceil($minMetal / ($index + 1)), $amount);
+                $this->assertLessThanOrEqual(floor($maxMetal / ($index + 1)), $amount);
+            }
+            $this->assertGreaterThanOrEqual(0, $amount);
+        }
+    }
+
     /**
      * Bind an ExpeditionMission subclass into the container that forces the expedition find
      * variant roll to the given variant/multiplier and optionally pins the base max find amount.
@@ -811,6 +809,16 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
                     private readonly int|null $forcedBaseMaxFind
                 ) {
                     parent::__construct($fleetMissionService, $messageService, $planetServiceFactory, $playerServiceFactory, $settings);
+                }
+
+                protected function selectFindTier(): string
+                {
+                    return $this->forcedVariant;
+                }
+
+                protected function getHighscoreFindCap(): int
+                {
+                    return $this->forcedBaseMaxFind ?? parent::getHighscoreFindCap();
                 }
 
                 protected function selectExpeditionFindVariant(): array
@@ -1593,8 +1601,7 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
     }
 
     /**
-     * Test that a forced rare variant (2-3x multiplier) produces resources within the expected
-     * multiplied range compared to a fixed base amount.
+     * 稀有资源发现只使用本档上下限。
      */
     public function testExpeditionGainResourcesWithRareVariant(): void
     {
@@ -1610,9 +1617,7 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
             $this->fail('No active fleet mission found.');
         }
 
-        // Forces a rare variant with multiplier=3 and a fixed base of 1,000,000.
-        // Astrophysics level 1 (basicSetup) boosts the base by 10% to 1,100,000.
-        // With multiplier=3: metal find=3.3M, crystal find=2.2M, deut find=1.1M.
+        // 飞船和暗物质的 3 倍奖励不应叠加到资源。
         $this->bindForcedExpeditionFindVariant('rare', 3, 1000000);
 
         $this->travel(10)->hours();
@@ -1621,13 +1626,7 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
 
         $returnTripMission = $fleetMissionService->getFleetMissionByParentId($originalMission->id, false);
 
-        // Original cargo was 1 metal + 1 crystal. Subtract to isolate found resources.
-        $totalFound = $returnTripMission->metal + $returnTripMission->crystal + $returnTripMission->deuterium - 2;
-
-        // With astro-boosted base=1.1M and rare multiplier=3: metal=3.3M, crystal=2.2M, deut=1.1M.
-        // The minimum possible find (deut) is 1.1M; the maximum (metal) is 3.3M.
-        $this->assertGreaterThanOrEqual(1100000, $totalFound, 'Rare find (3x) should yield at least 1.1M total resources');
-        $this->assertLessThanOrEqual(3300000, $totalFound, 'Rare find (3x) should yield at most 3.3M total resources');
+        $this->assertResourceFindRange($returnTripMission, 257500, 505000);
 
         // The message tier must match the rolled rare variant.
         $this->assertContains(
@@ -1638,8 +1637,7 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
     }
 
     /**
-     * Test that a forced exceptional variant (5-10x multiplier) produces resources within the
-     * expected multiplied range compared to a fixed base amount.
+     * 极稀有资源发现只使用本档上下限。
      */
     public function testExpeditionGainResourcesWithExceptionalVariant(): void
     {
@@ -1655,9 +1653,7 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
             $this->fail('No active fleet mission found.');
         }
 
-        // Forces an exceptional variant with multiplier=10 and a fixed base of 1,000,000.
-        // Astrophysics level 1 (basicSetup) boosts the base by 10% to 1,100,000.
-        // With multiplier=10: metal find=11M, crystal find≈7.33M, deut find≈3.67M.
+        // 飞船和暗物质的 10 倍奖励不应叠加到资源。
         $this->bindForcedExpeditionFindVariant('exceptional', 10, 1000000);
 
         $this->travel(10)->hours();
@@ -1666,13 +1662,7 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
 
         $returnTripMission = $fleetMissionService->getFleetMissionByParentId($originalMission->id, false);
 
-        // Original cargo was 1 metal + 1 crystal. Subtract to isolate found resources.
-        $totalFound = $returnTripMission->metal + $returnTripMission->crystal + $returnTripMission->deuterium - 2;
-
-        // With astro-boosted base=1.1M and exceptional multiplier=10: metal=11M, crystal≈7.33M, deut≈3.67M.
-        // The minimum possible find (deut) is ~3,666,666; the maximum (metal) is 11,000,000.
-        $this->assertGreaterThanOrEqual(3660000, $totalFound, 'Exceptional find (10x) should yield at least ~3.67M total resources');
-        $this->assertLessThanOrEqual(11000000, $totalFound, 'Exceptional find (10x) should yield at most 11M total resources');
+        $this->assertResourceFindRange($returnTripMission, 515000, 1010000);
 
         // The message tier must match the rolled exceptional variant.
         $this->assertEquals(
@@ -1693,10 +1683,11 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
         $this->basicSetup();
         $this->settingsEnableExpeditionOutcomes([ExpeditionOutcomeType::GainResources]);
 
-        // Send the expedition with only 4 large cargos: cargo capacity limits the payout to 100k.
+        // 预装 99,000 金属，留 1,000 空仓，低于极稀有档最小重氢奖励。
+        $this->planetAddResources(new Resources(99000));
         $unitCollection = new UnitCollection();
         $unitCollection->addUnit(ObjectService::getUnitObjectByMachineName('large_cargo'), 4);
-        $this->sendMissionToPosition16($unitCollection, new Resources(1, 1, 0, 0), true);
+        $this->sendMissionToPosition16($unitCollection, new Resources(99000), true);
 
         $fleetMissionService = resolve(FleetMissionService::class, ['player' => $this->planetService->getPlayer()]);
         $originalMission = $fleetMissionService->getActiveFleetMissionsForCurrentPlayer()->first();
@@ -1704,16 +1695,13 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
             $this->fail('No active fleet mission found.');
         }
 
-        // Force an exceptional variant (10x) with a fixed base of 1,000,000. Even the smallest
-        // possible base find (deuterium: 1M / 3) far exceeds the 100k cargo capacity, so the
-        // payout is fully cargo-capped while the rolled tier remains exceptional.
         $this->bindForcedExpeditionFindVariant('exceptional', 10, 1000000);
 
         $this->travel(10)->hours();
         $this->get('/overview');
         $this->planetService->reloadPlanet();
 
-        // The payout is capped at the cargo capacity (100k including the 2 resources in cargo).
+        // 返航总量含出发时已装载的货物。
         $returnTripMission = $fleetMissionService->getFleetMissionByParentId($originalMission->id, false);
         $totalResources = $returnTripMission->metal + $returnTripMission->crystal + $returnTripMission->deuterium;
         $this->assertEquals(100000, $totalResources, 'Cargo-limited find should be capped at the cargo capacity');
