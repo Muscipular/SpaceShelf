@@ -11,6 +11,7 @@ class MerchantPaymentSources
 {
     public function balances(PlayerService $player, array $previewIds): array
     {
+        $order = array_flip(array_map(fn ($body) => $body->getPlanetId(), $player->planets->sidebarBodies()));
         return Planet::where('user_id', $player->getId())->where('destroyed', 0)->whereIn('planet_type', [1, 3])
             ->orderBy('id')->get()->map(function ($planet) use ($player, $previewIds) {
                 $source = ['id' => (int) $planet->id, 'type' => (int) $planet->planet_type,
@@ -23,7 +24,7 @@ class MerchantPaymentSources
                     $source[$key] = sprintf('%.0f', max(0, floor($planet->$key)));
                 }
                 return $source;
-            })->all();
+            })->sortBy(fn ($source) => $order[$source['id']] ?? PHP_INT_MAX)->values()->all();
     }
 
     /** 调用方已锁定账号，并按天体 ID 升序传入来源。 */

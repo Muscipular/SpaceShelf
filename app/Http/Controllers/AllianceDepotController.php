@@ -33,21 +33,28 @@ class AllianceDepotController extends OGameController
      */
     public function index(Request $request, PlayerService $player): View
     {
+        $data = $this->data($request, $player);
+        return view(isset($data['error']) ? 'ingame.alliancedepot.error' : 'ingame.alliancedepot.dialog', $data);
+    }
+
+    /** @return array<string, mixed> */
+    public function data(Request $request, PlayerService $player): array
+    {
         $current_planet = $player->planets->current();
 
         // Validate current planet is a planet (not moon)
         if (!$current_planet->isPlanet()) {
-            return view('ingame.alliancedepot.error', [
+            return [
                 'error' => __('Alliance Depot can only be used on planets.'),
-            ]);
+            ];
         }
 
         // Check if Alliance Depot exists
         $alliance_depot_level = $current_planet->getObjectLevel('alliance_depot');
         if ($alliance_depot_level < 1) {
-            return view('ingame.alliancedepot.error', [
+            return [
                 'error' => __('No Alliance Depot built on this planet.'),
-            ]);
+            ];
         }
 
         // Get all ACS Defend fleets currently holding at this planet using the service
@@ -144,11 +151,11 @@ class AllianceDepotController extends OGameController
         }
 
         // Render the dialog view
-        return view('ingame.alliancedepot.dialog', [
+        return [
             'current_planet' => $current_planet,
             'alliance_depot_level' => $alliance_depot_level,
             'holding_fleets' => $holding_fleets,
-        ]);
+        ];
     }
 
     /**

@@ -100,7 +100,7 @@ class WreckFieldService
      *
      * @return bool True if the wreck field exists and was loaded successfully, false otherwise.
      */
-    public function loadForCoordinates(Coordinate $coordinate): bool
+    public function loadForCoordinates(Coordinate $coordinate, ?int $fieldId = null): bool
     {
         // Fetch the current player's wreck field model.
         $wreckField = WreckField::where('galaxy', $coordinate->galaxy)
@@ -108,6 +108,7 @@ class WreckFieldService
             ->where('planet', $coordinate->position)
             ->where('owner_player_id', $this->playerService->getId())
             ->whereIn('status', ['repairing', 'active', 'blocked', 'completed'])
+            ->when($fieldId !== null, fn ($query) => $query->whereKey($fieldId)->lockForUpdate())
             ->orderByRaw("FIELD(status, 'repairing', 'active', 'blocked', 'completed')")
             ->orderBy('created_at', 'asc')
             ->first();
@@ -687,10 +688,10 @@ class WreckFieldService
      * @param int $planetId
      * @return array{success:true,error:false,message:string,collected_ships:array<int,array<string,mixed>>,remaining_ships:array<int,array<string,mixed>>}|array{success:false,error:true,message:string}
      */
-    public function collectRepairedShipsAtomic(Coordinate $coordinate, int $planetId): array
+    public function collectRepairedShipsAtomic(Coordinate $coordinate, int $planetId, ?int $fieldId = null): array
     {
-        return DB::transaction(function () use ($coordinate, $planetId) {
-            $wreckField = $this->lockCollectibleWreckField($coordinate);
+        return DB::transaction(function () use ($coordinate, $planetId, $fieldId) {
+            $wreckField = $this->lockCollectibleWreckField($coordinate, $fieldId);
 
             if (!$wreckField) {
                 return $this->buildMissingCollectibleWreckFieldResult($coordinate);
@@ -771,13 +772,14 @@ class WreckFieldService
     /**
      * Lock the primary collectible wreck field for a planet.
      */
-    private function lockCollectibleWreckField(Coordinate $coordinate): WreckField|null
+    private function lockCollectibleWreckField(Coordinate $coordinate, ?int $fieldId): WreckField|null
     {
         return WreckField::where('galaxy', $coordinate->galaxy)
             ->where('system', $coordinate->system)
             ->where('planet', $coordinate->position)
             ->where('owner_player_id', $this->playerService->getId())
             ->whereIn('status', ['repairing', 'completed'])
+            ->when($fieldId !== null, fn ($query) => $query->whereKey($fieldId))
             ->orderByRaw("CASE status WHEN 'repairing' THEN 0 WHEN 'completed' THEN 1 ELSE 2 END")
             ->orderBy('created_at', 'asc')
             ->lockForUpdate()
@@ -818,7 +820,7 @@ class WreckFieldService
      *
      * @param array<int,array<string,mixed>> $shipData
      */
-    private function hasLateAddedShips(array $shipData): bool
+    public function hasLateAddedShips(array $shipData): bool
     {
         foreach ($shipData as $ship) {
             if (($ship['late_added'] ?? false) === true) {

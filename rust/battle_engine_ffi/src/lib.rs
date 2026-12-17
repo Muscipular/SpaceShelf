@@ -14,11 +14,16 @@
 //! Each fleet's units are tracked with their fleet_mission_id and owner_id, allowing for accurate
 //! per-fleet result reporting.
 use serde::{Deserialize, Serialize};
+#[cfg(not(target_arch = "wasm32"))]
 use std::ffi::{CStr, CString};
+#[cfg(not(target_arch = "wasm32"))]
 use std::os::raw::c_char;
 use rand::Rng;
 use std::collections::HashMap;
+#[cfg(not(target_arch = "wasm32"))]
 use memory_stats::memory_stats;
+#[cfg(target_arch = "wasm32")]
+mod browser;
 
 /// Battle input which is provided by the PHP client.
 #[derive(Serialize, Deserialize)]
@@ -147,11 +152,12 @@ pub struct BattleOutput {
 /// FFI interface to process the battle rounds and return the battle output.
 ///
 /// This is the method which is called from the PHP client in RustBattleEngine.php.
+#[cfg(not(target_arch = "wasm32"))]
 #[no_mangle]
 pub extern "C" fn fight_battle_rounds(input_json: *const c_char) -> *mut c_char {
     let input_str = unsafe { CStr::from_ptr(input_json).to_str().unwrap() };
     let battle_input: BattleInput = serde_json::from_str(input_str).unwrap();
-    let battle_output = process_battle_rounds(battle_input);
+    let battle_output = process_battle_rounds(battle_input, &mut rand::rng());
     let result_json = serde_json::to_string(&battle_output).unwrap();
     let c_str = CString::new(result_json).unwrap();
     c_str.into_raw()
@@ -162,6 +168,7 @@ pub extern "C" fn fight_battle_rounds(input_json: *const c_char) -> *mut c_char 
 /// The result is allocated by Rust and must be freed by Rust. Callers (PHP FFI)
 /// must invoke this after copying the result string, otherwise every battle
 /// leaks its output buffer for the lifetime of the process.
+#[cfg(not(target_arch = "wasm32"))]
 #[no_mangle]
 pub extern "C" fn free_battle_result(ptr: *mut c_char) {
     if !ptr.is_null() {
@@ -172,7 +179,7 @@ pub extern "C" fn free_battle_result(ptr: *mut c_char) {
 }
 
 /// Process the battle rounds and return the battle output.
-fn process_battle_rounds(input: BattleInput) -> BattleOutput {
+fn process_battle_rounds(input: BattleInput, rng: &mut impl Rng) -> BattleOutput {
     let mut peak_memory = 0;
     let mut rounds = Vec::new();
 
@@ -237,8 +244,8 @@ fn process_battle_rounds(input: BattleInput) -> BattleOutput {
         }
 
         // Process combat
-        process_combat(&mut attacker_units, &mut defender_units, &mut round, &attacker_units_metadata, &defender_units_metadata, true);
-        process_combat(&mut defender_units, &mut attacker_units, &mut round, &defender_units_metadata, &attacker_units_metadata, false);
+        process_combat(&mut attacker_units, &mut defender_units, &mut round, &attacker_units_metadata, &defender_units_metadata, true, rng);
+        process_combat(&mut defender_units, &mut attacker_units, &mut round, &defender_units_metadata, &attacker_units_metadata, false, rng);
 
         // Cleanup round
         cleanup_round(&mut round, &mut attacker_units, &mut defender_units, &attacker_units_metadata, &defender_units_metadata);
@@ -401,9 +408,8 @@ fn process_combat(
     attacker_unit_metadata: &HashMap<i16, BattleUnitInfo>,
     defender_unit_metadata: &HashMap<i16, BattleUnitInfo>,
     is_attacker: bool,
+    rng: &mut impl Rng,
 ) {
-    let mut rng = rand::thread_rng();
-
     for attacker in attackers.iter() {
         let mut continue_attacking = true;
 
@@ -415,7 +421,7 @@ fn process_combat(
             continue_attacking = false;
 
             // Select a random defender as a target
-            let target_idx = rng.gen_range(0..defenders.len());
+            let target_idx = rng.random_range(0..defenders.len());
             let target = &mut defenders[target_idx];
 
             // Get metadata of the defending unit.
@@ -445,7 +451,7 @@ fn process_combat(
             // If hull integrity < 70%, then unit can explode randomly. Roll dice to see if it does.
             if target.current_hull_plating / target_metadata.hull_plating < 0.7 {
                 let explosion_chance = 100.0 - ((target.current_hull_plating / target_metadata.hull_plating) * 100.0);
-                let roll = rng.gen_range(0..=100);
+                let roll = rng.random_range(0..=100);
                 if roll < explosion_chance as i32 {
                     // Unit explodes, set current hull plating and shield points to 0.
                     target.current_hull_plating = 0.0;
@@ -476,7 +482,7 @@ fn process_combat(
                 let rapidfire_chance = 100.0 - rounded_chance;
 
                 // Roll for rapidfire
-                let roll = rng.gen_range(0.0..100.0);
+                let roll = rng.random_range(0.0..100.0);
 
                 // If the roll is less than or equal to the rapidfire chance, the unit can attack again
                 // and continue_attacking is set to true which will cause the loop to continue.
@@ -626,8 +632,12 @@ fn increment_battle_unit_count_amount(hash_map: &mut HashMap<i16, BattleUnitCoun
 }
 
 /// Update the peak memory usage statistics. Only used for debugging purposes.
+#[cfg(not(target_arch = "wasm32"))]
 fn update_peak_memory(current_peak: &mut u64) {
     if let Some(usage) = memory_stats() {
         *current_peak = (*current_peak).max(usage.physical_mem as u64 / 1024);
     }
 }
+
+#[cfg(target_arch = "wasm32")]
+fn update_peak_memory(_: &mut u64) {}

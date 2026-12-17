@@ -3,6 +3,9 @@
 namespace OGame\Services;
 
 use Exception;
+use Illuminate\Support\Facades\DB;
+use OGame\Factories\PlanetServiceFactory;
+use OGame\Factories\PlayerServiceFactory;
 use OGame\Enums\CharacterClass;
 use OGame\Enums\DarkMatterTransactionType;
 use OGame\Models\FleetMission;
@@ -131,80 +134,96 @@ class CharacterClassService
         return $this->darkMatterService->canAfford($user, $cost);
     }
 
-    /**
-     * Select or change character class.
-     *
-     * @param User $user
-     * @param CharacterClass $newClass
-     * @return void
-     * @throws Exception
-     */
-    public function selectClass(User $user, CharacterClass $newClass): void
+    /** 确认时绑定账号、报价、原职业及所有将被调低的负荷。 */
+    public function state(User $user): array
     {
-        $cost = $this->getChangeCost($user);
-
-        // Check if user can afford the change
-        if ($cost > 0 && !$this->darkMatterService->canAfford($user, $cost)) {
-            throw new Exception('Not enough Dark Matter to change class');
-        }
-
-        // Check if trying to select the same class
-        if ($user->character_class === $newClass->value) {
-            throw new Exception('This class is already selected');
-        }
-
-        // Check if user has active fleet missions
-        if ($this->hasActiveFleetMissions($user)) {
-            throw new Exception('Cannot change character class while fleet missions are active. Please wait for all fleets to return.');
-        }
-
-        // Deduct Dark Matter if not free
-        if ($cost > 0) {
-            $this->darkMatterService->debit(
-                $user,
-                $cost,
-                DarkMatterTransactionType::PLAYER_CLASS->value,
-                'Changed character class to ' . $newClass->getName()
-            );
-        }
-
-        // Update user's character class
-        $user->character_class = $newClass->value;
-        $user->character_class_free_used = true;
-        $user->character_class_changed_at = now();
-        $user->save();
-
-        // Reset crawler overload if switching away from Collector
-        // Non-Collector classes can only use up to 100% (value 10)
-        if ($newClass !== CharacterClass::COLLECTOR) {
-            $this->resetCrawlerOverload($user);
-        }
+        $overloads = Planet::where('user_id', $user->id)->where('destroyed', 0)
+            ->where('crawler_percent', '>', 10)->orderBy('id')
+            ->get(['id', 'name', 'galaxy', 'system', 'planet', 'crawler_percent'])
+            ->map(fn (Planet $planet) => [
+                'id' => $planet->id,
+                'name' => $planet->name,
+                'coordinates' => "[$planet->galaxy:$planet->system:$planet->planet]",
+                'percent' => $planet->crawler_percent * 10,
+            ])->all();
+        $state = [
+            'current' => $user->character_class,
+            'changedAt' => $user->character_class_changed_at?->timestamp,
+            'firstFree' => !$user->character_class_free_used,
+            'cost' => $this->getChangeCost($user),
+            'balance' => (int)$user->dark_matter,
+            'blocked' => $this->hasActiveFleetMissions($user),
+            'overloads' => $overloads,
+        ];
+        $state['revision'] = hash('sha256', json_encode([$user->id, $state], JSON_THROW_ON_ERROR));
+        return $state;
     }
 
-    /**
-     * Deselect/deactivate character class.
-     *
-     * @param User $user
-     * @return void
-     * @throws Exception
-     */
-    public function deselectClass(User $user): void
+    public function selectClass(User $user, CharacterClass $newClass, ?string $revision = null): void
     {
-        if ($user->character_class === null) {
-            throw new Exception('No character class selected');
-        }
+        $this->change($user, $newClass, $revision);
+    }
 
-        // Check if user has active fleet missions
-        if ($this->hasActiveFleetMissions($user)) {
-            throw new Exception('Cannot deactivate character class while fleet missions are active. Please wait for all fleets to return.');
-        }
+    public function deselectClass(User $user, ?string $revision = null): void
+    {
+        $this->change($user, null, $revision);
+    }
 
-        $user->character_class = null;
-        $user->character_class_changed_at = now();
-        $user->save();
+    private function change(User $user, ?CharacterClass $target, ?string $revision): void
+    {
+        DB::transaction(function () use ($user, $target, $revision) {
+            $account = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $ids = Planet::where('user_id', $account->id)->where('destroyed', 0)
+                ->orderBy('id')->lockForUpdate()->pluck('id');
+            $state = $this->state($account);
+            if ($revision !== null && !hash_equals($state['revision'], $revision)) {
+                throw new \DomainException('nc.changed');
+            }
+            if ($state['current'] === $target?->value) {
+                throw new \DomainException($target ? 'This class is already selected' : 'No character class selected');
+            }
+            if ($state['blocked']) {
+                throw new \DomainException($target
+                    ? 'Cannot change character class while fleet missions are active. Please wait for all fleets to return.'
+                    : 'Cannot deactivate character class while fleet missions are active. Please wait for all fleets to return.');
+            }
+            $cost = $target ? $state['cost'] : 0;
+            if ($cost > $state['balance']) {
+                throw new \DomainException('Not enough Dark Matter to change class');
+            }
 
-        // Reset crawler overload when deactivating class
-        $this->resetCrawlerOverload($user);
+            // 以同一时刻分段结算，避免把新职业的增产追溯到转职前。
+            $at = now();
+            $productionChanged = $this->isCollector($account) || $target === CharacterClass::COLLECTOR || $state['overloads'];
+            if ($productionChanged && $ids->isNotEmpty()) {
+                $player = app(PlayerServiceFactory::class)->make($account->id, true);
+                foreach ($ids as $id) {
+                    app(PlanetServiceFactory::class)->makeForPlayer($player, $id, false)->update($at->timestamp);
+                }
+            }
+
+            if ($target && $cost > 0) {
+                $this->darkMatterService->debit($account, $cost, DarkMatterTransactionType::PLAYER_CLASS->value,
+                    'Changed character class to ' . $target->getName());
+            }
+            $account->character_class = $target?->value;
+            if ($target) {
+                $account->character_class_free_used = true;
+            }
+            $account->character_class_changed_at = $at;
+            $account->save();
+
+            if ($target !== CharacterClass::COLLECTOR && $state['overloads']) {
+                Planet::whereIn('id', array_column($state['overloads'], 'id'))->update(['crawler_percent' => 10]);
+            }
+            if ($productionChanged && $ids->isNotEmpty()) {
+                $player = app(PlayerServiceFactory::class)->make($account->id, true);
+                foreach ($ids as $id) {
+                    app(PlanetServiceFactory::class)->makeForPlayer($player, $id, false)->updateResourceProductionStats();
+                }
+            }
+        }, 3);
+        $user->refresh();
     }
 
     /**
@@ -314,27 +333,6 @@ class CharacterClassService
         }
 
         return 100; // Normal max is 100%
-    }
-
-    /**
-     * Reset crawler overload on all user's planets to max 100%.
-     * Called when switching away from Collector class.
-     *
-     * @param User $user
-     * @return void
-     */
-    private function resetCrawlerOverload(User $user): void
-    {
-        // Get all planets for this user using direct query
-        $planets = Planet::where('user_id', $user->id)->get();
-
-        foreach ($planets as $planet) {
-            // If crawler percentage is above 10 (100%), reset to 10
-            if ($planet->crawler_percent > 10) {
-                $planet->crawler_percent = 10;
-                $planet->save();
-            }
-        }
     }
 
     /**

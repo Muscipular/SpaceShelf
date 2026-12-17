@@ -31,6 +31,9 @@ class CheckBanned
             Auth::logout();
             $request->session()->flash('ban_message', $message);
 
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 403);
+            }
             return redirect()->route('login');
         }
 

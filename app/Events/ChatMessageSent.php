@@ -55,7 +55,7 @@ class ChatMessageSent implements ShouldBroadcast
         $data = [
             'id' => $this->message->id,
             'senderId' => $this->message->sender_id,
-            'senderName' => $this->message->sender->username,
+            'senderName' => $this->message->sender?->username ?? $this->message->sender_name ?? 'Unknown',
             'text' => e($this->message->message),
             'date' => $createdAt !== null ? $createdAt->timestamp : 0,
         ];
@@ -64,9 +64,9 @@ class ChatMessageSent implements ShouldBroadcast
             $data['associationId'] = $this->message->alliance_id;
         }
 
-        if ($this->message->replyTo) {
-            $data['refAuthor'] = $this->message->replyTo->sender->username ?? 'Unknown';
-            $data['refText'] = e($this->message->replyTo->message);
+        if ($reply = $this->message->visibleReply()) {
+            $data['refAuthor'] = $reply->sender?->username ?? 'Unknown';
+            $data['refText'] = e($reply->message);
         }
 
         return $data;

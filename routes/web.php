@@ -55,6 +55,8 @@ use OGame\Http\Controllers\TechtreeController;
 |
 */
 
+require __DIR__ . '/nc.php';
+
 Route::redirect('/', '/overview', 301);
 
 // Language switcher — accessible to both guests and authenticated users.

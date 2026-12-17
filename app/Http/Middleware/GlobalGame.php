@@ -46,7 +46,11 @@ class GlobalGame
             }
 
             // Check if current planet change querystring parameter exists, if so, change current planet.
-            if (!empty($request->query('cp'))) {
+            if ($request->routeIs('nc.api.*')) {
+                $request->validate(['planet_id' => ['required', 'integer', 'min:1']]);
+                abort_unless($player->planets->planetExistsAndOwnedByPlayer($request->integer('planet_id')), 404, __('nc.planetUnavailable'));
+                $player->setRequestPlanetId($request->integer('planet_id'));
+            } elseif (!empty($request->query('cp'))) {
                 $player->setCurrentPlanetId((int)$request->query('cp'));
             }
 
@@ -67,7 +71,7 @@ class GlobalGame
 
             // Process any due planet moves.
             $planetMoveService = resolve(PlanetMoveService::class);
-            $planetMoveService->processDueMoves(
+            $moved = $planetMoveService->processDueMoves(
                 resolve(PlanetServiceFactory::class),
                 resolve(DarkMatterService::class),
                 resolve(SettingsService::class),
@@ -76,6 +80,15 @@ class GlobalGame
                 resolve(UnitQueueService::class),
                 resolve(FleetMissionService::class),
             );
+
+            foreach ($moved as $id) {
+                if ($player->planets->planetExistsAndOwnedByPlayer($id)) {
+                    $selected = $player->getCurrentPlanetId();
+                    $player->load($player->getId());
+                    $player->setRequestPlanetId($selected);
+                    break;
+                }
+            }
 
             // Share planet_move_in_progress for all views.
             $activeMove = $planetMoveService->getActiveMoveForPlanet($player->planets->current());

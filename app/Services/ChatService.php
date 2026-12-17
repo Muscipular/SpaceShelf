@@ -5,6 +5,7 @@ namespace OGame\Services;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use OGame\Events\ChatMessageSent;
 use OGame\Models\ChatMessage;
 use OGame\Models\IgnoredPlayer;
@@ -24,18 +25,7 @@ class ChatService
      */
     public function sendDirectMessage(int $senderId, int $recipientId, string $message, int|null $replyToId = null): ChatMessage
     {
-        $chatMessage = ChatMessage::create([
-            'sender_id' => $senderId,
-            'recipient_id' => $recipientId,
-            'message' => $message,
-            'reply_to_id' => $replyToId,
-        ]);
-
-        $chatMessage->load(['sender', 'replyTo.sender']);
-
-        broadcast(new ChatMessageSent($chatMessage))->toOthers();
-
-        return $chatMessage;
+        return $this->sendValidated($senderId, 'direct', $recipientId, $message, $replyToId);
     }
 
     /**
@@ -43,18 +33,7 @@ class ChatService
      */
     public function sendAllianceMessage(int $senderId, int $allianceId, string $message, int|null $replyToId = null): ChatMessage
     {
-        $chatMessage = ChatMessage::create([
-            'sender_id' => $senderId,
-            'alliance_id' => $allianceId,
-            'message' => $message,
-            'reply_to_id' => $replyToId,
-        ]);
-
-        $chatMessage->load(['sender', 'replyTo.sender']);
-
-        broadcast(new ChatMessageSent($chatMessage))->toOthers();
-
-        return $chatMessage;
+        return $this->sendValidated($senderId, 'alliance', $allianceId, $message, $replyToId);
     }
 
     /**
@@ -66,15 +45,51 @@ class ChatService
      */
     public function sendPublicMessage(int $senderId, string $message): ChatMessage
     {
-        $chatMessage = ChatMessage::create([
-            'sender_id' => $senderId,
-            'channel' => 'public',
-            'message' => $message,
-        ]);
+        return $this->sendValidated($senderId, 'public', null, $message);
+    }
 
-        $chatMessage->load(['sender']);
-
-        return $chatMessage;
+    /**
+     * 新旧客户端共用校验；公共冷却检查与写入在账号锁内执行。
+     */
+    public function sendValidated(int $senderId, string $channel, ?int $target, string $text, ?int $replyId = null): ChatMessage
+    {
+        return DB::transaction(function () use ($senderId, $channel, $target, $text, $replyId) {
+            $sender = User::whereKey($senderId)->lockForUpdate()->firstOrFail();
+            abort_if($sender->isBanned(), 403, __('nc.chatDenied'));
+            abort_unless(in_array($channel, ['public', 'alliance', 'direct'], true), 422, __('nc.chatInvalid'));
+            $body = trim($text);
+            abort_if($body === '' || mb_strlen($body, 'UTF-8') > ($channel === 'public' ? 200 : 2000), 422, __('nc.chatTextInvalid'));
+            if ($channel === 'direct') {
+                abort_if(!$target || $target === $senderId || !User::whereKey($target)->exists(), 422, __('nc.chatInvalid'));
+                abort_unless($this->canMessagePlayer($senderId, $target), 403, __('nc.chatIgnored'));
+            }
+            if ($channel === 'alliance') {
+                abort_unless($target && (int)$sender->alliance_id === $target, 403, __('nc.chatDenied'));
+            }
+            if ($channel === 'public') {
+                abort_if($replyId !== null, 422, __('nc.chatInvalid'));
+                abort_unless($this->canSendPublicMessage($senderId), 429, __('nc.chatCooldown'));
+            }
+            $message = new ChatMessage([
+                'sender_id' => $senderId,
+                'recipient_id' => $channel === 'direct' ? $target : null,
+                'alliance_id' => $channel === 'alliance' ? $target : null,
+                'channel' => $channel === 'public' ? 'public' : null,
+                'message' => $body,
+                'reply_to_id' => $replyId,
+            ]);
+            if ($replyId !== null) abort_unless($message->visibleReply(), 422, __('nc.chatReplyUnavailable'));
+            $message->save();
+            $message->load(['sender', 'replyTo.sender']);
+            if ($channel !== 'public') {
+                // 消息提交后再广播；推送失败不能把已保存的消息伪装成发送失败。
+                DB::afterCommit(function () use ($message) {
+                    try { broadcast(new ChatMessageSent($message))->toOthers(); }
+                    catch (\Throwable $error) { report($error); }
+                });
+            }
+            return $message;
+        }, 3);
     }
 
     /**
@@ -144,7 +159,8 @@ class ChatService
             $query->where('id', '<', $beforeId);
         }
 
-        return $query->orderBy('id', 'desc')->limit($limit)->get()->reverse()->values();
+        return $query->orderBy('id', 'desc')->limit($limit)->get()->reverse()->values()
+            ->each(fn ($message) => $message->setRelation('replyTo', $message->visibleReply()));
     }
 
     /**
@@ -183,7 +199,8 @@ class ChatService
             $query->where('id', '<', $beforeId);
         }
 
-        return $query->orderBy('id', 'desc')->limit($limit)->get()->reverse()->values();
+        return $query->orderBy('id', 'desc')->limit($limit)->get()->reverse()->values()
+            ->each(fn ($message) => $message->setRelation('replyTo', $message->visibleReply()));
     }
 
     /**
@@ -200,7 +217,8 @@ class ChatService
             $query->where('id', '<', $beforeId);
         }
 
-        return $query->orderBy('id', 'desc')->limit($limit)->get()->reverse()->values();
+        return $query->orderBy('id', 'desc')->limit($limit)->get()->reverse()->values()
+            ->each(fn ($message) => $message->setRelation('replyTo', $message->visibleReply()));
     }
 
     /**
@@ -340,17 +358,17 @@ class ChatService
             $item = [
                 'date' => $createdAt !== null ? $createdAt->timestamp : 0,
                 'newClass' => '',
-                'playerName' => $message->sender->username,
+                'playerName' => $message->sender?->username ?? $message->sender_name ?? 'Unknown',
                 'altClass' => $isOwnMessage ? 'odd' : '',
                 'chatID' => $message->id,
                 'chatContent' => e($message->message),
             ];
 
             // Add reply reference data if present
-            if ($message->replyTo) {
+            if ($reply = $message->visibleReply()) {
                 $item['refData'] = [
-                    'author' => $message->replyTo->sender->username ?? 'Unknown',
-                    'text' => e($message->replyTo->message),
+                    'author' => $reply->sender?->username ?? 'Unknown',
+                    'text' => e($reply->message),
                 ];
             }
 

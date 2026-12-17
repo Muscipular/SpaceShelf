@@ -75,12 +75,12 @@ class AllianceService
         }
 
         // Validate tag length (3-8 characters)
-        if (strlen($tag) < 3 || strlen($tag) > 8) {
+        if (mb_strlen($tag, 'UTF-8') < 3 || mb_strlen($tag, 'UTF-8') > 8) {
             throw new Exception('Alliance tag must be between 3 and 8 characters');
         }
 
         // Validate name length (3-30 characters)
-        if (strlen($name) < 3 || strlen($name) > 30) {
+        if (mb_strlen($name, 'UTF-8') < 3 || mb_strlen($name, 'UTF-8') > 30) {
             throw new Exception('Alliance name must be between 3 and 30 characters');
         }
 
@@ -859,9 +859,28 @@ class AllianceService
             throw new Exception('Cannot assign rank to founder');
         }
 
+        if ($rankId !== null && !AllianceRank::where('alliance_id', $allianceId)->whereKey($rankId)->exists()) {
+            throw new Exception(__('nc.changed'));
+        }
         // Update rank
         $member->rank_id = $rankId;
         $member->save();
+    }
+
+    public function deleteRank(int $allianceId, int $rankId, int $userId): void
+    {
+        DB::transaction(function () use ($allianceId, $rankId, $userId) {
+            Alliance::whereKey($allianceId)->lockForUpdate()->firstOrFail();
+            $member = $this->getAllianceMember($allianceId, $userId);
+            if (!$member?->hasPermission(AllianceRank::PERMISSION_MANAGE_ALLY)) {
+                throw new Exception(__('t_ingame.alliance.no_settings_perm'));
+            }
+            $rank = AllianceRank::where('alliance_id', $allianceId)->whereKey($rankId)->lockForUpdate()->first();
+            if (!$rank || $rank->members()->lockForUpdate()->first()) {
+                throw new Exception(__('nc.changed'));
+            }
+            $rank->delete();
+        });
     }
 
     /**
@@ -1051,7 +1070,7 @@ class AllianceService
         }
 
         // Validate tag length (3-8 characters)
-        if (strlen($newTag) < 3 || strlen($newTag) > 8) {
+        if (mb_strlen($newTag, 'UTF-8') < 3 || mb_strlen($newTag, 'UTF-8') > 8) {
             throw new Exception('Alliance tag must be between 3 and 8 characters');
         }
 
@@ -1086,7 +1105,7 @@ class AllianceService
         }
 
         // Validate name length (3-30 characters)
-        if (strlen($newName) < 3 || strlen($newName) > 30) {
+        if (mb_strlen($newName, 'UTF-8') < 3 || mb_strlen($newName, 'UTF-8') > 30) {
             throw new Exception('Alliance name must be between 3 and 30 characters');
         }
 
@@ -1122,7 +1141,7 @@ class AllianceService
         }
 
         // Validate message length
-        if (strlen($text) > 2000) {
+        if (mb_strlen($text, 'UTF-8') > 2000) {
             throw new Exception('Message is too long (maximum 2000 characters)');
         }
 

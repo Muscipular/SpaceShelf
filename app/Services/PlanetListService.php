@@ -190,6 +190,17 @@ class PlanetListService
         return $result;
     }
 
+    /** 展示用排序，不改变结算或默认星球的顺序。 */
+    public function sidebarBodies(): array
+    {
+        $result = [];
+        foreach ($this->sidebarPlanets() as $planet) {
+            $result[] = $planet;
+            if ($planet->hasMoon()) $result[] = $planet->moon();
+        }
+        return $result;
+    }
+
     /**
      * Return array of all planet objects.
      *

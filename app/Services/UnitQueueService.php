@@ -6,6 +6,9 @@ use Exception;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
+use OGame\Models\Planet;
+use OGame\Models\User;
 use OGame\GameObjects\Models\Enums\GameObjectType;
 use OGame\Models\UnitQueue;
 use OGame\ViewModels\Queue\UnitQueueListViewModel;
@@ -51,6 +54,7 @@ class UnitQueueService
             ['processed', 0],
         ])
             ->orderBy('time_start', 'asc')
+            ->orderBy('id', 'asc')
             ->get();
 
         // Convert to ViewModel array
@@ -108,6 +112,7 @@ class UnitQueueService
             ['processed', 0],
         ])
             ->orderBy('time_start', 'asc')
+            ->orderBy('id', 'asc')
             ->get();
     }
 
@@ -152,17 +157,30 @@ class UnitQueueService
      * @param int $object_id
      * @param int $requested_build_amount
      *
-     * @return void
+     * @return UnitQueue|null
      * @throws Exception
      */
-    public function add(PlanetService $planet, int $object_id, int $requested_build_amount): void
+    public function add(PlanetService $planet, int $object_id, int $requested_build_amount, bool $strict = false): ?UnitQueue
+    {
+        // 原版与新客户端共用星球锁，容量检查与入队必须原子执行。
+        return DB::transaction(function () use ($planet, $object_id, $requested_build_amount, $strict) {
+            $ownerId = $planet->getPlayer()?->getId();
+            User::whereKey($ownerId)->lockForUpdate()->firstOrFail();
+            $lockedPlanet = Planet::whereKey($planet->getPlanetId())->where('user_id', $ownerId)->lockForUpdate()->firstOrFail();
+            // 使用锁定行，避免外层事务已有读快照时重新读回旧库存。
+            $planet->setPlanet($lockedPlanet);
+            return $this->addLocked($planet, $object_id, $requested_build_amount, $strict);
+        });
+    }
+
+    private function addLocked(PlanetService $planet, int $object_id, int $requested_build_amount, bool $strict): ?UnitQueue
     {
         // @TODO: add checks that current logged in user is owner of planet
         // and is able to add this object to the building queue.
 
         // Only allow positive numbers.
         if ($requested_build_amount < 1) {
-            return;
+            return null;
         }
 
         $object = ObjectService::getObjectById($object_id);
@@ -179,22 +197,25 @@ class UnitQueueService
         $character_class_met = ObjectService::objectCharacterClassMet($object->machine_name, $planet);
         if (!$character_class_met) {
             // If character class requirements are not met, stop here.
-            return;
+            return null;
         }
 
         // Sanity check: check if the planet has enough resources to build
         // the amount requested. If not, then adjust the ordered amount.
         // E.g. if a player orders 100 units but can only afford 60 units,
         // 60 units will be added to the queue and resources will be deducted.
-        $max_build_amount = ObjectService::getObjectMaxBuildAmount($object->machine_name, $planet, $requirements_met);
+        $max_build_amount = ObjectService::getObjectMaxBuildAmount($object->machine_name, $planet, $requirements_met, true);
         if ($requested_build_amount > $max_build_amount) {
+            if ($strict) {
+                throw new Exception(__('nc.changed'));
+            }
             $requested_build_amount = $max_build_amount;
         }
 
         if ($requested_build_amount < 1) {
             // If the requested amount is less than 1, then we can't build
             // anything. So we stop here.
-            return;
+            return null;
         }
 
         // Get price per unit
@@ -214,9 +235,14 @@ class UnitQueueService
 
         // If there are other orders already in the queue, use the highest
         // time_end as the start time of this order.
-        $last_time_end = $this->retrieveQueueTimeEnd($planet);
+        $last_time_end = (int)UnitQueue::where('planet_id', $planet->getPlanetId())->where('processed', 0)
+            ->orderBy('time_end', 'desc')->lockForUpdate()->value('time_end');
         if ($last_time_end) {
             $time_start = $last_time_end;
+        }
+
+        if ($strict && ($requested_build_amount > 2147483647 || $time_start + $build_time_total > 2147483647)) {
+            throw new Exception(__('nc.unitOrderTooLarge'));
         }
 
         $queue = new $this->model();
@@ -234,12 +260,16 @@ class UnitQueueService
         try {
             $planet->deductResources($total_price);
         } catch (RuntimeException $e) {
+            if ($strict) {
+                throw $e;
+            }
             // Insufficient resources (atomic check failed) so we don't create the queue item.
-            return;
+            return null;
         }
 
         // Save the new queue item which will automatically start it.
-        $queue->save();
+        $queue->saveOrFail();
+        return $queue;
     }
 
     /**

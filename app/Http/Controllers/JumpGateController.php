@@ -26,21 +26,28 @@ class JumpGateController extends OGameController
      */
     public function index(Request $request, PlayerService $player): View
     {
+        $data = $this->data($request, $player);
+        return view(isset($data['error']) ? 'ingame.jumpgate.error' : 'ingame.jumpgate.dialog', $data);
+    }
+
+    /** @return array<string, mixed> */
+    public function data(Request $request, PlayerService $player): array
+    {
         $current_moon = $player->planets->current();
 
         // Validate current planet is a moon
         if (!$current_moon->isMoon()) {
-            return view('ingame.jumpgate.error', [
+            return [
                 'error' => __('Jump Gate can only be used from a moon.'),
-            ]);
+            ];
         }
 
         // Check if Jump Gate exists
         $jump_gate_level = $current_moon->getObjectLevel('jump_gate');
         if ($jump_gate_level < 1) {
-            return view('ingame.jumpgate.error', [
+            return [
                 'error' => __('No Jump Gate built on this moon.'),
-            ]);
+            ];
         }
 
         // Check cooldown status
@@ -71,7 +78,7 @@ class JumpGateController extends OGameController
         $default_target = $this->jumpGateService->getDefaultTarget($current_moon, $player);
 
         // Render the dialog view
-        return view('ingame.jumpgate.dialog', [
+        return [
             'current_moon' => $current_moon,
             'is_on_cooldown' => $is_on_cooldown,
             'cooldown_remaining' => $cooldown_remaining,
@@ -81,7 +88,7 @@ class JumpGateController extends OGameController
             'available_ships' => $available_ships,
             'default_target' => $default_target,
             'jump_gate_level' => $jump_gate_level,
-        ]);
+        ];
     }
 
     /**

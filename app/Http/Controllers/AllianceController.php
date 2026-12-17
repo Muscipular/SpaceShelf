@@ -705,6 +705,11 @@ class AllianceController extends OGameController
                     $message = __('t_ingame.alliance.msg_rank_assigned');
                     break;
 
+                case 'delete_rank':
+                    $allianceService->deleteRank((int)$player->getUser()->alliance_id, $request->integer('rankId'), $userId);
+                    $message = __('t_ingame.alliance.msg_rank_perms_updated');
+                    break;
+
                 case 'update_rank':
                     $allianceId = $player->getUser()->alliance_id;
                     if ($allianceId === null) {

@@ -28,7 +28,7 @@ class OfficerService
     /**
      * Seconds in a week and a day, for expiry calculations.
      */
-    private const SECONDS_PER_WEEK = 604800;
+    public const SECONDS_PER_WEEK = 604800;
     private const SECONDS_PER_DAY = 86400;
 
     /**

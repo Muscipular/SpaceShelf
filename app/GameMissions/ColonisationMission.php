@@ -16,6 +16,7 @@ use OGame\Models\FleetMission;
 use OGame\Models\Planet\Coordinate;
 use OGame\Models\Resources;
 use OGame\Services\ObjectService;
+use OGame\Services\PlanetMoveService;
 use OGame\Services\PlanetService;
 use RuntimeException;
 
@@ -51,6 +52,9 @@ class ColonisationMission extends GameMission
         // Only possible for slots 1-15 (planet positions, not expedition position 16).
         if ($targetCoordinate->position < UniverseConstants::MIN_PLANET_POSITION || $targetCoordinate->position > UniverseConstants::MAX_PLANET_POSITION) {
             return new MissionPossibleStatus(false);
+        }
+        if (app(PlanetMoveService::class)->isReserved($targetCoordinate)) {
+            return new MissionPossibleStatus(false, __('t_ingame.fleet.planet_already_reserved'));
         }
 
         // Check if the player's Astrophysics level is high enough for this position.

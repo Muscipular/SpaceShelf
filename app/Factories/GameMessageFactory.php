@@ -109,6 +109,11 @@ class GameMessageFactory
         'missile_defense_report' => MissileDefenseReport::class,
 
         // Alliance messages
+        'alliance_disbanded' => \OGame\GameMessages\AllianceDisbanded::class,
+        'alliance_member_joined' => \OGame\GameMessages\AllianceMemberJoined::class,
+        'alliance_member_kicked' => \OGame\GameMessages\AllianceMemberKicked::class,
+        'alliance_member_left' => \OGame\GameMessages\AllianceMemberLeft::class,
+        'alliance_rank_assigned' => \OGame\GameMessages\AllianceRankAssigned::class,
         'alliance_broadcast' => AllianceBroadcast::class,
         'alliance_application_received' => AllianceApplicationReceived::class,
         'alliance_application_accepted' => AllianceApplicationAccepted::class,

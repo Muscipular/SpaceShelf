@@ -462,59 +462,19 @@ class ObjectService
      * @return int
      * @throws Exception
      */
-    public static function getObjectMaxBuildAmount(string $machine_name, PlanetService $planet, bool $requirements_met): int
+    public static function getObjectMaxBuildAmount(string $machine_name, PlanetService $planet, bool $requirements_met, bool $lock = false): int
     {
         // If requirements are false, the max build amount is 0
         if (!$requirements_met) {
             return 0;
         }
 
-        // Objects only be able to be built once
-        if ($machine_name === 'small_shield_dome' || $machine_name === 'large_shield_dome') {
-            return $planet->getObjectAmount($machine_name) ? 0 : 1;
-        }
-
-        // Check missile silo capacity for IPM and ABM
-        if ($machine_name === 'interplanetary_missile' || $machine_name === 'anti_ballistic_missile') {
-            $silo_level = $planet->getObjectLevel('missile_silo');
-            $total_capacity = $silo_level * 10; // Each silo level provides 10 slots
-
-            // Calculate current silo usage from built missiles
-            $current_ipm = $planet->getObjectAmount('interplanetary_missile');
-            $current_abm = $planet->getObjectAmount('anti_ballistic_missile');
-
-            // Get queued missiles from the unit queue
-            $ipm_object_id = self::getObjectByMachineName('interplanetary_missile')->id;
-            $abm_object_id = self::getObjectByMachineName('anti_ballistic_missile')->id;
-
-            $queued_ipm = UnitQueue::where('planet_id', $planet->getPlanetId())
-                ->where('object_id', $ipm_object_id)
-                ->where('processed', 0)
-                ->sum('object_amount');
-
-            $queued_abm = UnitQueue::where('planet_id', $planet->getPlanetId())
-                ->where('object_id', $abm_object_id)
-                ->where('processed', 0)
-                ->sum('object_amount');
-
-            // Calculate total usage including queue
-            $total_ipm = $current_ipm + $queued_ipm;
-            $total_abm = $current_abm + $queued_abm;
-            $used_capacity = ($total_ipm * 2) + $total_abm; // IPM = 2 slots, ABM = 1 slot
-
-            $remaining_capacity = $total_capacity - $used_capacity;
-
-            // Calculate max build amount based on silo capacity
-            if ($machine_name === 'interplanetary_missile') {
-                // IPM takes 2 slots, so divide remaining capacity by 2
-                $max_from_silo = floor($remaining_capacity / 2);
-            } else {
-                // ABM takes 1 slot
-                $max_from_silo = $remaining_capacity;
-            }
-
-            // Make sure we don't return negative numbers
-            if ($max_from_silo <= 0) {
+        $object = self::getObjectByMachineName($machine_name);
+        $unitLimit = null;
+        if (in_array($object->id, [407, 408, 502, 503], true)) {
+            $capacity = app(UnitCapacityService::class);
+            $unitLimit = $capacity->limit($object->id, $planet->getObjectAmount($machine_name), $capacity->snapshot($planet, $lock));
+            if ($unitLimit === 0) {
                 return 0;
             }
         }
@@ -543,9 +503,8 @@ class ObjectService
             $max_build_amount[] = floor($energyAvailable / $price->energy->get());
         }
 
-        // Add silo capacity limit to the array for missiles
-        if (($machine_name === 'interplanetary_missile' || $machine_name === 'anti_ballistic_missile') && isset($max_from_silo)) {
-            $max_build_amount[] = $max_from_silo;
+        if ($unitLimit !== null) {
+            $max_build_amount[] = $unitLimit;
         }
 
         // Get the lowest divided value which is the maximum amount of times this ship

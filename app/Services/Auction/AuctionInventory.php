@@ -11,6 +11,12 @@ use OGame\Services\QueueTimeReductionService;
 
 class AuctionInventory
 {
+    public function receipt(int $uid, string $request): ?array
+    {
+        $result = DB::table('item_movements')->where(['user_id' => $uid, 'request_id' => $request, 'kind' => 'use'])->value('result');
+        return $result === null ? null : json_decode($result, true, flags: JSON_THROW_ON_ERROR);
+    }
+
     public function holdings(int $uid): array
     {
         return DB::table('player_items')->where('user_id', $uid)->where('quantity', '>', 0)

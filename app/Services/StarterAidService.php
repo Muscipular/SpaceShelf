@@ -83,10 +83,10 @@ class StarterAidService
      * @return bool True when the reward was claimed, false when it was not claimable
      *              (not dispatched yet, already claimed or a concurrent claim won).
      */
-    public function claim(PlayerService $player, StarterAidReward $reward): bool
+    public function claim(PlayerService $player, StarterAidReward $reward, bool $requireReduction = false): bool
     {
         /** @var bool $claimed */
-        $claimed = DB::transaction(function () use ($player, $reward): bool {
+        $claimed = DB::transaction(function () use ($player, $reward, $requireReduction): bool {
             // Lock the user row so concurrent claims for the same player cannot both
             // pass the claimability check below.
             $lockedUser = User::where('id', $player->getId())->lockForUpdate()->first();
@@ -107,7 +107,10 @@ class StarterAidService
                 return false;
             }
 
-            $this->applyPayload($lockedUser, $player, $reward);
+            $reduced = $this->applyPayload($lockedUser, $player, $reward);
+            if ($requireReduction && $reduced === 0) {
+                abort(409, __('nc.queueEmpty'));
+            }
 
             StarterAidClaim::create([
                 'user_id' => $player->getId(),
@@ -139,7 +142,7 @@ class StarterAidService
     /**
      * Apply the reward payload to the player's current planet and account.
      */
-    private function applyPayload(User $lockedUser, PlayerService $player, StarterAidReward $reward): void
+    private function applyPayload(User $lockedUser, PlayerService $player, StarterAidReward $reward): ?int
     {
         $planet = $player->planets->current();
 
@@ -156,7 +159,7 @@ class StarterAidService
         $queueType = $reward->getQueueReductionType();
         if ($queueType !== null) {
             $seconds = $reward->getQueueReductionSeconds();
-            match ($queueType) {
+            return match ($queueType) {
                 'building' => $this->queueTimeReductionService->reduceBuildingTime($planet, $seconds),
                 'research' => $this->queueTimeReductionService->reduceResearchTime($player, $seconds),
                 'unit' => $this->queueTimeReductionService->reduceUnitTime($planet, $seconds),
@@ -171,6 +174,7 @@ class StarterAidService
                 $this->officerService->grant($lockedUser, $officer, $officerDays);
             }
         }
+        return null;
     }
 
     /**

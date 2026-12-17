@@ -420,5 +420,6 @@
         });
     });
 </script>
+@include('nc.return')
 </body>
 </html>

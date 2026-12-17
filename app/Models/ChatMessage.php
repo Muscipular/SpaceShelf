@@ -62,6 +62,25 @@ class ChatMessage extends Model
     }
 
     /**
+     * 引用必须属于当前会话；历史非法引用也不能通过详情或广播泄露。
+     */
+    public function visibleReply(): ?self
+    {
+        if (!$this->reply_to_id || $this->channel === 'public') return null;
+        $reply = $this->replyTo;
+        if (!$reply || $reply->channel === 'public') return null;
+        if ($this->alliance_id) {
+            return (int)$reply->alliance_id === (int)$this->alliance_id && !$reply->recipient_id ? $reply : null;
+        }
+        if (!$this->sender_id || !$this->recipient_id || $reply->alliance_id) return null;
+        $pair = [(int)$this->sender_id, (int)$this->recipient_id];
+        $other = [(int)$reply->sender_id, (int)$reply->recipient_id];
+        sort($pair);
+        sort($other);
+        return $pair === $other ? $reply : null;
+    }
+
+    /**
      * Get the sender of the message.
      */
     public function sender(): BelongsTo

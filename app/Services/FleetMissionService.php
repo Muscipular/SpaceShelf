@@ -5,6 +5,7 @@ namespace OGame\Services;
 use Exception;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use OGame\Enums\FleetSpeedType;
 use OGame\Factories\GameMissionFactory;
 use OGame\Factories\PlanetServiceFactory;
@@ -572,11 +573,22 @@ class FleetMissionService
      */
     public function createNewFromPlanet(PlanetService $planet, Coordinate $targetCoordinate, PlanetType $targetType, int $missionType, UnitCollection $units, Resources $resources, float $speedPercent, int $holdingHours = 0, int $parent_id = 0, bool $retreatAfterDefenderRetreat = false): FleetMission
     {
-        $missionObject = $this->gameMissionFactory->getMissionById($missionType, [
-            'fleetMissionService' => $this,
-            'messageService' => $this->messageService,
-        ]);
-        return $missionObject->start($planet, $targetCoordinate, $targetType, $units, $resources, $speedPercent, $holdingHours, $parent_id, $retreatAfterDefenderRetreat);
+        return DB::transaction(function () use ($planet, $targetCoordinate, $targetType, $missionType, $units, $resources, $speedPercent, $holdingHours, $parent_id, $retreatAfterDefenderRetreat) {
+            // 与休假设置保持账号、天体的锁顺序，不能用请求开始时的休假快照派舰。
+            $owner = $planet->getPlayer();
+            if ($owner === null) throw new Exception('Mission origin planet has no owner.');
+            $user = User::whereKey($owner->getId())->lockForUpdate()->firstOrFail();
+            if ($parent_id === 0 && $user->character_class !== $owner->getUser()->character_class) {
+                throw new Exception(__('nc.changed'));
+            }
+            if ($parent_id === 0 && $user->vacation_mode) throw new Exception(__('You cannot send missions while in vacation mode!'));
+            \OGame\Models\Planet::whereKey($planet->getPlanetId())->lockForUpdate()->firstOrFail();
+            $missionObject = $this->gameMissionFactory->getMissionById($missionType, [
+                'fleetMissionService' => $this,
+                'messageService' => $this->messageService,
+            ]);
+            return $missionObject->start($planet, $targetCoordinate, $targetType, $units, $resources, $speedPercent, $holdingHours, $parent_id, $retreatAfterDefenderRetreat);
+        });
     }
 
     /**

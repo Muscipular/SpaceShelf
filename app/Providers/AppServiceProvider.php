@@ -31,9 +31,12 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        // Legacy JS bundles are plain concatenated scripts that rely on jQuery globals
-        // and must not be treated as ES modules.
-        Vite::useScriptTagAttributes(['type' => false]);
+        // 只有原版拼接脚本依赖全局 jQuery；React 和 Vite 开发入口保留模块加载，
+        // 确保挂载节点及页面初始化数据就绪后再执行。
+        Vite::useScriptTagAttributes(fn (string $src) => in_array($src, [
+            'resources/js/ingame.js',
+            'resources/js/outgame.js',
+        ], true) ? ['type' => false] : []);
 
         // Guard against in-game chat spam (upstream #1647): a sane number of
         // message sends per minute per authenticated user.

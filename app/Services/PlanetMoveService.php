@@ -3,8 +3,12 @@
 namespace OGame\Services;
 
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Validation\ValidationException;
 use OGame\Enums\DarkMatterTransactionType;
+use OGame\GameConstants\UniverseConstants;
 use OGame\Factories\PlanetServiceFactory;
 use OGame\GameMessages\PlanetRelocationSuccess;
 use OGame\GameObjects\Models\Units\UnitCollection;
@@ -12,10 +16,88 @@ use OGame\Models\FleetMission;
 use OGame\Models\Planet;
 use OGame\Models\Planet\Coordinate;
 use OGame\Models\PlanetMove;
+use OGame\Models\User;
 use RuntimeException;
 
 class PlanetMoveService
 {
+    public const COOLDOWN = 86400;
+
+    // 空位没有可锁的星球行。先串行处理同一坐标，再按经营和派遣接口的顺序锁账号、天体、预约。
+    public function withPlanet(int $userId, int $id, callable $action, ?Coordinate $target = null, bool $settling = false): mixed
+    {
+        $write = fn () => DB::transaction(function () use ($userId, $id, $action, $settling) {
+            $user = User::whereKey($userId)->lockForUpdate()->first();
+            if (!$user || !Planet::where('user_id', $userId)->where('destroyed', 0)
+                ->orderBy('id')->lockForUpdate()->get(['id'])->contains('id', $id)) {
+                if ($settling) return false;
+                abort(404, __('nc.planetUnavailable'));
+            }
+            $player = new PlayerService($userId);
+            $player->setRequestPlanetId($id);
+            if (!$settling && $player->isInVacationMode()) {
+                throw ValidationException::withMessages(['planet' => __('nc.vacation')]);
+            }
+            return $action($player, $player->planets->current());
+        }, 3);
+        if (!$target) return $write();
+        return Cache::lock('planet-move:'.$target->asString(), 90)->block(5, $write);
+    }
+
+    private function targetValid(Coordinate $target, SettingsService $settings): bool
+    {
+        return $target->galaxy >= 1 && $target->galaxy <= $settings->numberOfGalaxies()
+            && $target->system >= 1 && $target->system <= UniverseConstants::MAX_SYSTEM_COUNT
+            && $target->position >= 1 && $target->position < UniverseConstants::EXPEDITION_POSITION;
+    }
+
+    public function isReserved(Coordinate $target): bool
+    {
+        return PlanetMove::where('target_galaxy', $target->galaxy)->where('target_system', $target->system)
+            ->where('target_position', $target->position)->where('canceled', false)->where('processed', false)->exists();
+    }
+
+    private function occupied(Coordinate $target): bool
+    {
+        return Planet::where('galaxy', $target->galaxy)->where('system', $target->system)
+            ->where('planet', $target->position)->whereIn('planet_type', [1, 3])->lockForUpdate()->first(['id']) !== null;
+    }
+
+    public function blockers(PlanetService $planet): array
+    {
+        return $this->getBlockingReasons($planet, app(BuildingQueueService::class), app(ResearchQueueService::class),
+            app(UnitQueueService::class), app(FleetMissionService::class));
+    }
+
+    /** 调用方已通过 withPlanet 锁定来源和目标。 */
+    public function reserve(PlanetService $planet, Coordinate $target): PlanetMove
+    {
+        $settings = app(SettingsService::class);
+        $cost = (int)$settings->get('planet_relocation_cost', 240000);
+        $error = match (true) {
+            !$planet->isPlanet(), !$this->targetValid($target, $settings), $cost < 0,
+            (int)$settings->get('planet_relocation_duration', 86400) < 0 => __('nc.unavailable'),
+            $this->getActiveMoveForPlanet($planet) !== null => __('nc.changed'),
+            $this->getCooldownSecondsForPlanet($planet) > 0 => __('t_ingame.planet_move.cooldown_title'),
+            $this->occupied($target) => __('nc.changed'),
+            $this->isReserved($target) => __('t_ingame.fleet.planet_already_reserved'),
+            !app(DarkMatterService::class)->canAfford($planet->getPlayer()->getUser(), $cost) => __('nc.officerInsufficient'),
+            default => null,
+        };
+        if ($error !== null) throw ValidationException::withMessages(['target' => $error]);
+        $reasons = $this->blockers($planet);
+        if ($reasons) throw ValidationException::withMessages(['planet' => __('t_ingame.planet_move.blockers_title').' '.implode(' · ', $reasons)]);
+        return $this->scheduleMoveForPlanet($planet, $target, $settings);
+    }
+
+    public function cancelReservation(PlanetService $planet, int $id): void
+    {
+        $move = PlanetMove::whereKey($id)->where('planet_id', $planet->getPlanetId())
+            ->where('processed', false)->where('canceled', false)->lockForUpdate()->first();
+        if (!$move || $move->time_arrive <= time()) throw ValidationException::withMessages(['move' => __('nc.changed')]);
+        $this->cancelMove($move);
+    }
+
     /**
      * Get the cooldown seconds remaining before a planet can be relocated again.
      * A 24-hour cooldown applies after a move is processed or cancelled.
@@ -36,7 +118,7 @@ class PlanetMoveService
         $updatedAt = $lastMove->updated_at;
         $updatedTimestamp = $updatedAt !== null ? (int) $updatedAt->timestamp : 0;
 
-        return (int) max(0, ($updatedTimestamp + 86400) - (int) Date::now()->timestamp);
+        return (int) max(0, ($updatedTimestamp + self::COOLDOWN) - (int) Date::now()->timestamp);
     }
 
     /**
@@ -53,7 +135,7 @@ class PlanetMoveService
     /**
      * Schedule a planet move with a 24-hour countdown.
      */
-    public function scheduleMoveForPlanet(PlanetService $planet, Coordinate $target, SettingsService $settingsService): PlanetMove
+    private function scheduleMoveForPlanet(PlanetService $planet, Coordinate $target, SettingsService $settingsService): PlanetMove
     {
         $duration = (int) $settingsService->get('planet_relocation_duration', 86400);
 
@@ -72,7 +154,7 @@ class PlanetMoveService
     /**
      * Cancel an active planet move.
      */
-    public function cancelMove(PlanetMove $move): void
+    private function cancelMove(PlanetMove $move): void
     {
         $move->canceled = true;
         $move->save();
@@ -94,45 +176,38 @@ class PlanetMoveService
     ): bool {
         $targetCoordinate = new Coordinate($move->target_galaxy, $move->target_system, $move->target_position);
 
-        // Re-validate target position is still empty.
+        $owner = Planet::whereKey($move->planet_id)->value('user_id');
+        if (!$owner) return false;
+        return $this->withPlanet((int)$owner, $move->planet_id, function (PlayerService $player, PlanetService $planet) use (
+            $move, $targetCoordinate, $planetServiceFactory, $darkMatterService, $settingsService,
+            $buildingQueueService, $researchQueueService, $unitQueueService, $fleetMissionService
+        ) {
+            $pending = PlanetMove::whereKey($move->id)->where('planet_id', $planet->getPlanetId())
+                ->where('canceled', false)->where('processed', false)->where('time_arrive', '<=', time())->lockForUpdate()->first();
+            if (!$pending || !$targetCoordinate->equals(new Coordinate($pending->target_galaxy, $pending->target_system, $pending->target_position))) {
+                return false;
+            }
+            if (!$planet->isPlanet() || !$this->targetValid($targetCoordinate, $settingsService) || $player->isInVacationMode()) {
+                $this->cancelMove($pending);
+                return false;
+            }
+            return $this->settle($pending, $planet, $targetCoordinate, $planetServiceFactory, $darkMatterService, $settingsService,
+                $buildingQueueService, $researchQueueService, $unitQueueService, $fleetMissionService);
+        }, $targetCoordinate, true);
+    }
+
+    private function settle(
+        PlanetMove $move, PlanetService $planet, Coordinate $targetCoordinate, PlanetServiceFactory $planetServiceFactory,
+        DarkMatterService $darkMatterService, SettingsService $settingsService, BuildingQueueService $buildingQueueService,
+        ResearchQueueService $researchQueueService, UnitQueueService $unitQueueService, FleetMissionService $fleetMissionService,
+    ): bool {
         // If someone colonized the target, delete the move record (no cooldown penalty).
-        $existingPlanet = $planetServiceFactory->makePlanetForCoordinate($targetCoordinate, false);
-        if ($existingPlanet !== null) {
+        if ($this->occupied($targetCoordinate)) {
             $move->delete();
             return false;
         }
 
-        // Load the planet being moved.
-        $planet = $planetServiceFactory->make($move->planet_id);
-        if ($planet === null) {
-            $this->cancelMove($move);
-            return false;
-        }
-
-        // Re-validate no active building queue.
-        $buildingQueue = $buildingQueueService->retrieveQueueItems($planet);
-        if ($buildingQueue->isNotEmpty()) {
-            $this->cancelMove($move);
-            return false;
-        }
-
-        // Re-validate no active research queue on this planet.
-        $researchQueue = $researchQueueService->retrieveQueueForPlanet($planet);
-        if (count($researchQueue->queue) > 0) {
-            $this->cancelMove($move);
-            return false;
-        }
-
-        // Re-validate no active unit queue.
-        $unitQueue = $unitQueueService->retrieveQueue($planet);
-        if (count($unitQueue->queue) > 0) {
-            $this->cancelMove($move);
-            return false;
-        }
-
-        // Re-validate no active fleet missions.
-        $activeMissions = $fleetMissionService->getActiveMissionsByPlanetIds([$move->planet_id]);
-        if ($activeMissions->isNotEmpty()) {
+        if ($this->getBlockingReasons($planet, $buildingQueueService, $researchQueueService, $unitQueueService, $fleetMissionService)) {
             $this->cancelMove($move);
             return false;
         }
@@ -145,7 +220,7 @@ class PlanetMoveService
         }
         $user = $planetPlayer->getUser();
         $cost = (int) $settingsService->get('planet_relocation_cost', 240000);
-        if (!$darkMatterService->canAfford($user, $cost)) {
+        if ($cost < 0 || !$darkMatterService->canAfford($user, $cost)) {
             $this->cancelMove($move);
             return false;
         }
@@ -154,12 +229,9 @@ class PlanetMoveService
         $darkMatterService->debit($user, $cost, DarkMatterTransactionType::PLANET_RELOCATION->value, 'Planet relocation to ' . $targetCoordinate->asString());
 
         // Save old coordinates before updating.
-        $planetModel = Planet::find($move->planet_id);
-        if ($planetModel === null) {
-            $this->cancelMove($move);
-            return false;
-        }
+        $planetModel = Planet::findOrFail($move->planet_id);
         $oldCoordinate = new Coordinate($planetModel->galaxy, $planetModel->system, $planetModel->planet);
+        $moon = $planetPlayer->planets->getMoonByCoordinates($oldCoordinate);
 
         // Move planet coordinates and recalculate temperature.
         $planetModel->galaxy = $move->target_galaxy;
@@ -172,8 +244,7 @@ class PlanetMoveService
         $planetModel->save();
 
         // If the planet has a moon, move it too.
-        if ($planet->hasMoon()) {
-            $moon = $planet->moon();
+        if ($moon) {
             $moonModel = Planet::find($moon->getPlanetId());
             if ($moonModel === null) {
                 throw new RuntimeException('Moon model not found for relocated planet.');
@@ -221,8 +292,8 @@ class PlanetMoveService
         // Detach foreign fleet missions targeting the old coordinates.
         // These missions will find planet_id_to = null on arrival and return home.
         $planetIds = [$move->planet_id];
-        if ($planet->hasMoon()) {
-            $planetIds[] = $planet->moon()->getPlanetId();
+        if ($moon) {
+            $planetIds[] = $moon->getPlanetId();
         }
         FleetMission::whereIn('planet_id_to', $planetIds)
             ->where('user_id', '!=', $planetPlayer->getId())
@@ -231,6 +302,9 @@ class PlanetMoveService
 
         $move->processed = true;
         $move->save();
+        foreach (array_filter([$planet, $moon]) as $body) {
+            $planetServiceFactory->forgetPlanetCache($body->getPlanetId(), $oldCoordinate->asString(), $body->getPlanetType());
+        }
 
         // Send success message to the player.
         $messageService = resolve(MessageService::class);
@@ -318,22 +392,22 @@ class PlanetMoveService
 
         $buildingQueue = $buildingQueueService->retrieveQueueItems($planet);
         if ($buildingQueue->isNotEmpty()) {
-            $reasons[] = 'Buildings are being constructed on this planet';
+            $reasons[] = __('nc.buildingQueue');
         }
 
         $researchQueue = $researchQueueService->retrieveQueueForPlanet($planet);
         if (count($researchQueue->queue) > 0) {
-            $reasons[] = 'Research is still taking place on this planet';
+            $reasons[] = __('nc.researchQueue');
         }
 
         $unitQueue = $unitQueueService->retrieveQueue($planet);
         if (count($unitQueue->queue) > 0) {
-            $reasons[] = 'Units are being built on this planet';
+            $reasons[] = __('nc.unitQueue');
         }
 
         $activeMissions = $fleetMissionService->getActiveMissionsByPlanetIds([$planet->getPlanetId()]);
         if ($activeMissions->isNotEmpty()) {
-            $reasons[] = 'Fleet missions are still active';
+            $reasons[] = __('nc.fleetMovements');
         }
 
         return $reasons;
@@ -364,14 +438,15 @@ class PlanetMoveService
         ResearchQueueService $researchQueueService,
         UnitQueueService $unitQueueService,
         FleetMissionService $fleetMissionService,
-    ): void {
+    ): array {
+        $changed = [];
         $dueMoves = PlanetMove::where('time_arrive', '<=', time())
             ->where('canceled', false)
             ->where('processed', false)
             ->get();
 
         foreach ($dueMoves as $move) {
-            $this->processMove(
+            if ($this->processMove(
                 $move,
                 $planetServiceFactory,
                 $darkMatterService,
@@ -380,8 +455,9 @@ class PlanetMoveService
                 $researchQueueService,
                 $unitQueueService,
                 $fleetMissionService,
-            );
+            )) $changed[] = $move->planet_id;
         }
+        return $changed;
     }
 
     /**

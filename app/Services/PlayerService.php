@@ -66,6 +66,17 @@ class PlayerService
      */
     private int|null $cachedGeneralScore = null;
 
+    // 新客户端按请求绑定星球；不改写同一会话中其它标签页的选择。
+    private ?int $requestPlanetId = null;
+
+    public function setRequestPlanetId(int $planetId): void
+    {
+        if (!$this->planets->planetExistsAndOwnedByPlayer($planetId)) {
+            throw new \InvalidArgumentException('Invalid request planet.');
+        }
+        $this->requestPlanetId = $planetId;
+    }
+
     /**
      * Player constructor.
      *
@@ -509,6 +520,10 @@ class PlayerService
      */
     public function getCurrentPlanetId(): int
     {
+        if ($this->requestPlanetId !== null) {
+            return $this->requestPlanetId;
+        }
+
         // Reading is safe in any context: without a session (console, queue) this
         // simply resolves to null and falls back to the first planet below.
         $sessionPlanetId = session('current_planet_id');

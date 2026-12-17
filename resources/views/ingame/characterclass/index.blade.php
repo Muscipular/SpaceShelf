@@ -90,7 +90,8 @@
                             'X-CSRF-TOKEN': '{{ csrf_token() }}'
                         },
                         body: JSON.stringify({
-                            characterClassId: classId
+                            characterClassId: classId,
+                            revision: @js($revision)
                         })
                     })
                     .then(response => response.json())
@@ -134,7 +135,8 @@
                         headers: {
                             'Content-Type': 'application/json',
                             'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                        }
+                        },
+                        body: JSON.stringify({ revision: @js($revision) })
                     })
                     .then(response => response.json())
                     .then(data => {

@@ -240,18 +240,18 @@ class ResourcesController extends AbstractBuildingsController
      */
     public function settingsUpdate(Request $request, PlayerService $player): RedirectResponse
     {
-        $this->planet = $player->planets->current();
-
-        foreach ($request->input() as $key => $value) {
-            if (stristr($key, 'last')) {
-                $object_id = (int)str_replace('last', '', $key);
-                // Update percentage (in increments of 10)
-                $this->planet->setBuildingPercent($object_id, (int)$value);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($request, $player) {
+            $account = \OGame\Models\User::whereKey($player->getId())->lockForUpdate()->firstOrFail();
+            abort_if($account->character_class !== $player->getUser()->character_class, 409, __('nc.changed'));
+            $planet = $player->planets->current();
+            \OGame\Models\Planet::whereKey($planet->getPlanetId())->where('user_id', $account->id)
+                ->lockForUpdate()->firstOrFail();
+            foreach ($request->input() as $key => $value) {
+                if (stristr($key, 'last')) {
+                    $planet->setBuildingPercent((int)str_replace('last', '', $key), (int)$value);
+                }
             }
-        }
-
-        // @TODO: add resource recalculation method here when this value will be
-        // cached.
+        });
         return redirect()->route('resources.settings');
     }
 }
