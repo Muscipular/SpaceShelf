@@ -354,7 +354,14 @@ class ExpeditionMission extends GameMission
 
         $variant = $this->selectFindTier();
         $resourceType = [ResourceType::Metal, ResourceType::Crystal, ResourceType::Deuterium][random_int(0, 2)];
-        $amount = min($freeCargo, $this->rollResourceFind($units, $player, $variant, $resourceType));
+        $divisor = match ($resourceType) {
+            ResourceType::Metal => 1,
+            ResourceType::Crystal => 2,
+            ResourceType::Deuterium => 3,
+        };
+        $amount = min($freeCargo, $this->rollFindBudget(
+            $units, $player, $variant, $this->settings->expeditionRewardMultiplierResources(), $divisor
+        ));
         $resourcesFound->{$resourceType->value}->set($amount);
 
         // Send a message to the player with the resources found outcome.
@@ -470,80 +477,42 @@ class ExpeditionMission extends GameMission
             return new UnitCollection();
         }
 
-        // Get max cargo capacity of the fleet.
-        $units = $this->fleetMissionService->getFleetUnits(mission: $mission);
-        $totalCargoCapacity = $units->getTotalCargoCapacity($player);
+        // 发现的飞船自行返航。结构值预算为同档金属的 50%，使用独立的飞船倍率。
+        $variant = $this->selectFindTier();
+        $budget = $this->rollFindBudget(
+            $fleetUnits, $player, $variant, $this->settings->expeditionRewardMultiplierShips(), divisor: 2
+        );
 
-        // Subtract resources already in cargo from parent mission
-        $resourcesInCargo = $mission->metal + $mission->crystal + $mission->deuterium;
-        $maxCargoCapacity = $totalCargoCapacity - $resourcesInCargo;
-
-        // Determine find variant (normal/rare/exceptional) and apply its reward multiplier.
-        // The message tier matches the rolled variant even when the cargo capacity caps the
-        // payout: as in the original game, the message describes the size of the discovery,
-        // not the amount the fleet was able to carry home.
-        $variantData = $this->selectExpeditionFindVariant();
-        $variant = $variantData['variant'];
-
-        // Determine the max ship find and scale by the variant multiplier.
-        $maxShipFind = (int)($this->determineMaxShipFind($mission) * $variantData['multiplier']);
-        $cargoCapacityConstrainedAmount = min($maxCargoCapacity, $maxShipFind);
-
-        // Select 1-6 random ship types from possible ships.
-        $num_ship_types = min(random_int(1, 6), count($possibleShips));
+        $typeCount = min(random_int(1, 6), count($possibleShips));
         shuffle($possibleShips);
-        $selectedShips = array_slice($possibleShips, 0, $num_ship_types);
+        $selectedShips = array_slice($possibleShips, 0, $typeCount);
 
-        // Distribute resources per ship type with randomness (up to 75% variance), last ship gets the remainder.
-        // E.g. if there are 500k resources to find and 3 ship types, the actual ship amount found might look like this:
-        // Ship type 1: 150k / 4k cost per ship = 37 ships (rounded down)
-        // Ship type 2: 250k / 10k cost per ship = 25 ships
-        // Ship type 3: 100k / 20k cost per ship = 5 ships
-        // The distribution is random, so it will look different each time.
-        $remainingResources = $cargoCapacityConstrainedAmount;
-        $numShips = count($selectedShips);
-        $averageResourcePerShip = $cargoCapacityConstrainedAmount / $numShips;
-
+        // 各舰种分配平均份额的 25%～175%，最后一种取得剩余份额，各自按整艘取整。
+        $remaining = $budget;
+        $average = $budget / $typeCount;
         $units = new UnitCollection();
         foreach ($selectedShips as $i => $ship) {
-            $shipPrice = $ship->price->resources->sum();
-
-            if ($i < $numShips - 1) {
-                // For all but the last ship, allocate a random portion (25% to 175%) of the average share
-                $minResources = $averageResourcePerShip * 0.25;
-                $maxResources = $averageResourcePerShip * 1.75;
-                $randomResources = min(
-                    $remainingResources,
-                    random_int((int)round($minResources), (int)round($maxResources))
-                );
-            } else {
-                // Last ship gets all remaining resources
-                $randomResources = $remainingResources;
-            }
-
-            $amount = (int)floor($randomResources / $shipPrice);
+            $share = $i === $typeCount - 1 ? $remaining
+                : min($remaining, random_int((int)round($average * 0.25), (int)round($average * 1.75)));
+            $remaining -= $share;
+            $amount = intdiv($share, $ship->properties->structural_integrity->rawValue);
             if ($amount > 0) {
                 $units->addUnit($ship, $amount);
             }
-
-            $remainingResources -= $randomResources;
-            if ($remainingResources < 0) {
-                $remainingResources = 0;
-            }
         }
 
         if (empty($units->units)) {
-            $cheapest = $units->findCheapestShip($possibleShips);
-
-            if ($cheapest !== null && $cargoCapacityConstrainedAmount >= $cheapest->price->resources->sum()) {
-                $units->addUnit($cheapest, 1);
+            // 各份额都不足一艘时，按总预算检查能否带回一艘结构值最小的可发现舰船。
+            $cheapest = $possibleShips[0];
+            foreach ($possibleShips as $ship) {
+                if ($ship->properties->structural_integrity->rawValue < $cheapest->properties->structural_integrity->rawValue) {
+                    $cheapest = $ship;
+                }
             }
-        }
-
-        // If still empty here (no eligible or affordable ships), return empty.
-        // Caller will handle fallback messaging.
-        if (empty($units->units)) {
-            return new UnitCollection();
+            if ($budget < $cheapest->properties->structural_integrity->rawValue) {
+                return $units;
+            }
+            $units->addUnit($cheapest, 1);
         }
 
         // Convert units to array with key "unit_<unit_id>" and value as amount.
@@ -913,7 +882,7 @@ class ExpeditionMission extends GameMission
     }
 
     /**
-     * Ship and dark matter finds only.
+     * Dark matter finds only.
      * Returns the selected variant name and a corresponding reward multiplier:
      * - normal: 1x
      * - rare: 2–3x (random)
@@ -1046,15 +1015,7 @@ class ExpeditionMission extends GameMission
         return $max;
     }
 
-    /** 飞船发现沿用原有的随机预算。 */
-    protected function getBaseMaxFindFromHighscore(): int
-    {
-        $max = $this->getHighscoreFindCap();
-        $min = max(1, (int)floor($max * 0.1));
-        return random_int($min, $max);
-    }
-
-    private function rollResourceFind(UnitCollection $units, PlayerService $player, string $variant, ResourceType $type): int
+    private function rollFindBudget(UnitCollection $units, PlayerService $player, string $variant, float $multiplier, int $divisor): int
     {
         // 每 200 点基础结构值折算 1 点远征积分，不计装甲技术。
         $integrity = 0;
@@ -1069,66 +1030,18 @@ class ExpeditionMission extends GameMission
         $classMultiplier = app(CharacterClassService::class)->getExpeditionResourceMultiplier(
             $player->getUser(), $this->settings->economySpeed()
         );
-        $base = $points * 200 * $classMultiplier * ($hasPathfinder ? 2 : 1)
-            * $this->settings->expeditionRewardMultiplierResources();
+        $base = $points * 200 * $classMultiplier * ($hasPathfinder ? 2 : 1) * $multiplier;
 
-        // 资源只在选中的档内随机，不再叠加飞船和暗物质的稀有倍率。
+        // 资源与飞船共用档内分布，天体物理学分别提高下限和上限。
         [$lower, $upper] = match ($variant) {
             'normal' => [5, 25],
             'rare' => [25, 50],
             'exceptional' => [50, 100],
-        };
-        $divisor = match ($type) {
-            ResourceType::Metal => 1,
-            ResourceType::Crystal => 2,
-            ResourceType::Deuterium => 3,
         };
         $level = $player->getResearchLevel('astrophysics');
         $min = (int)ceil($base * $lower * (100 + 3 * $level) / (10000 * $divisor));
         $max = max(0, (int)floor($base * $upper * (100 + $level) / (10000 * $divisor)));
 
         return random_int(min($min, $max), $max);
-    }
-
-    /**
-     * Get the max ship find based on the rank 1 highscore points.
-     *
-     * @param FleetMission $mission
-     * @return int
-     */
-    private function determineMaxShipFind(FleetMission $mission): int
-    {
-        $resourceAmount = $this->getBaseMaxFindFromHighscore();
-
-        // Apply Discoverer class expedition resource multiplier (economy speed * 1.5 for Discoverer, 1.0 for others)
-        $player = $this->playerServiceFactory->make($mission->user_id, true);
-        $characterClassService = app(CharacterClassService::class);
-        $economySpeed = $this->settings->economySpeed();
-        $expeditionMultiplier = $characterClassService->getExpeditionResourceMultiplier($player->getUser(), $economySpeed);
-        $resourceAmount = (int)($resourceAmount * $expeditionMultiplier);
-
-        // If the fleet contains a Pathfinder, double the max ship find
-        $fleetUnits = $this->fleetMissionService->getFleetUnits(mission: $mission);
-        $objectService = app(ObjectService::class);
-        try {
-            $hasPathfinder = $fleetUnits->hasUnit($objectService->getShipObjectByMachineName('pathfinder'));
-            if ($hasPathfinder) {
-                $resourceAmount = $resourceAmount * 2;
-            }
-        } catch (Exception $e) {
-            // Pathfinder not found in object service, skip bonus
-        }
-
-        // Apply ship rewards multiplier
-        $settingsService = app(SettingsService::class);
-        $shipMultiplier = $settingsService->expeditionRewardMultiplierShips();
-        $resourceAmount = $resourceAmount * $shipMultiplier;
-
-        // SpaceShelf balance tweak: astrophysics research boosts ship finds
-        // by 10% of the base amount per research level.
-        $astroMultiplier = 1 + (0.1 * $player->getResearchLevel('astrophysics'));
-        $resourceAmount = $resourceAmount * $astroMultiplier;
-
-        return (int)$resourceAmount;
     }
 }

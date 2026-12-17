@@ -825,11 +825,6 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
                 {
                     return ['variant' => $this->forcedVariant, 'multiplier' => $this->forcedMultiplier];
                 }
-
-                protected function getBaseMaxFindFromHighscore(): int
-                {
-                    return $this->forcedBaseMaxFind ?? parent::getBaseMaxFindFromHighscore();
-                }
             };
         });
     }
@@ -1617,7 +1612,7 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
             $this->fail('No active fleet mission found.');
         }
 
-        // 飞船和暗物质的 3 倍奖励不应叠加到资源。
+        // 暗物质的 3 倍奖励不应叠加到资源。
         $this->bindForcedExpeditionFindVariant('rare', 3, 1000000);
 
         $this->travel(10)->hours();
@@ -1653,7 +1648,7 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
             $this->fail('No active fleet mission found.');
         }
 
-        // 飞船和暗物质的 10 倍奖励不应叠加到资源。
+        // 暗物质的 10 倍奖励不应叠加到资源。
         $this->bindForcedExpeditionFindVariant('exceptional', 10, 1000000);
 
         $this->travel(10)->hours();
@@ -1714,18 +1709,17 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
         );
     }
 
-    /**
-     * Test that a forced exceptional variant (10x multiplier) actually multiplies the ship find
-     * budget: with a fixed base of 100k, the total value of the found ships must be close to 1M,
-     * which is impossible without the multiplier being applied.
-     */
+    /** 飞船预算按同档基础金属折半，返航舰船不占空余货舱。 */
     public function testExpeditionGainShipsWithExceptionalVariant(): void
     {
         $this->basicSetup();
         $this->settingsEnableExpeditionOutcomes([ExpeditionOutcomeType::GainShips]);
 
-        // Send the expedition.
-        $this->sendTestExpedition(true);
+        // 100 艘大运只剩 1,000 货舱。
+        $this->planetAddResources(new Resources(2499000));
+        $ships = new UnitCollection();
+        $ships->addUnit(ObjectService::getUnitObjectByMachineName('large_cargo'), 100);
+        $this->sendMissionToPosition16($ships, new Resources(2499000), true);
 
         $fleetMissionService = resolve(FleetMissionService::class, ['player' => $this->planetService->getPlayer()]);
         $originalMission = $fleetMissionService->getActiveFleetMissionsForCurrentPlayer()->first();
@@ -1733,33 +1727,27 @@ class FleetDispatchExpeditionTest extends FleetDispatchTestCase
             $this->fail('No active fleet mission found.');
         }
 
-        // Forces an exceptional variant with multiplier=10 and a fixed base of 100,000,
-        // giving a ship find budget of 1,000,000 (far below the 25M cargo capacity).
-        // Astrophysics level 1 (basicSetup) boosts that by 10% to 1,100,000.
-        $this->bindForcedExpeditionFindVariant('exceptional', 10, 100000);
+        $this->bindForcedExpeditionFindVariant('exceptional', 10, 1000000);
 
         $this->travel(10)->hours();
         $this->get('/overview');
         $this->planetService->reloadPlanet();
 
-        // Sum the resource value of the found ships (return mission fleet minus the 1000
-        // large cargos that were sent).
         $returnTripMission = $fleetMissionService->getFleetMissionByParentId($originalMission->id, false);
+        $this->assertEquals(2499000, $returnTripMission->metal);
         $returnUnits = $fleetMissionService->getFleetUnits($returnTripMission);
         $foundShipsValue = 0;
         foreach ($returnUnits->units as $unit) {
             $amount = $unit->amount;
             if ($unit->unitObject->machine_name === 'large_cargo') {
-                $amount -= 1000;
+                $amount -= 100;
             }
-            $foundShipsValue += $unit->unitObject->price->resources->sum() * $amount;
+            $foundShipsValue += $unit->unitObject->properties->structural_integrity->rawValue * $amount;
         }
 
-        // The budget is fully distributed except for per-ship-type rounding losses (each less
-        // than one ship's price), so the found value must be well above the unmultiplied base
-        // of 100k and at most the full astro-boosted 1.1M budget.
-        $this->assertGreaterThanOrEqual(500000, $foundShipsValue, 'Exceptional find (10x) should yield ships worth far more than the 100k base');
-        $this->assertLessThanOrEqual(1100000, $foundShipsValue, 'Found ships value should not exceed the 1.1M budget');
+        // 一级天体物理学极稀有档预算为 257,500～505,000，五种候选舰船取整损失合计小于 31,000。
+        $this->assertGreaterThan(257500 - 31000, $foundShipsValue);
+        $this->assertLessThanOrEqual(505000, $foundShipsValue);
 
         // The message tier must match the rolled exceptional variant.
         $this->assertEquals(
