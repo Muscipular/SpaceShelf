@@ -1030,7 +1030,10 @@ class ExpeditionMission extends GameMission
         $classMultiplier = app(CharacterClassService::class)->getExpeditionResourceMultiplier(
             $player->getUser(), $this->settings->economySpeed()
         );
-        $base = $points * 200 * $classMultiplier * ($hasPathfinder ? 2 : 1) * $multiplier;
+        // 驻留时间固定，按和平舰队倍率补偿资源和飞船收益，补偿上限为 75%。
+        $fleetSpeed = max(1, $this->settings->fleetSpeedPeaceful());
+        $speedMultiplier = 1 + (1 - 1 / $fleetSpeed) * 0.75;
+        $base = $points * 200 * $classMultiplier * ($hasPathfinder ? 2 : 1) * $multiplier * $speedMultiplier;
 
         // 资源与飞船共用档内分布，天体物理学分别提高下限和上限。
         [$lower, $upper] = match ($variant) {
